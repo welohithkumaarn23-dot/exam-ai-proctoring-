@@ -1,0 +1,73 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Available Examinations{% endblock %}
+{% block page_subtitle %}Search and filter published examinations assigned to your portal{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-4">
+  <div class="ui-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold">Search Exams</label>
+        <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Search by title, subject name, or code...">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Filter by Subject</label>
+        <select name="subject_id" class="form-select">
+          <option value="">All Subjects</option>
+          {% for sub in subjects %}
+            <option value="{{ sub.id }}" {{ 'selected' if subject_id == (sub.id|string) }}>{{ sub.code }} — {{ sub.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-brand flex-grow-1"><i class="bi bi-search me-1"></i> Filter</button>
+        <a href="{{ url_for('student.exams') }}" class="btn btn-soft">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for ex in exams %}
+  <div class="col-md-6 col-xl-4">
+    <div class="exam-card-modern">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="badge-status badge-violet">{{ ex.subject_code }}</span>
+        <span class="badge-status badge-neutral"><i class="bi bi-clock"></i> {{ ex.duration_minutes }} min</span>
+      </div>
+      <h5 class="fw-bold mb-1">{{ ex.title }}</h5>
+      <div class="small text-primary fw-medium mb-2">{{ ex.subject_name }}</div>
+      <p class="small text-secondary mb-3">{{ ex.description or 'AI-proctored multiple-choice examination.' }}</p>
+      <div class="mt-auto">
+        <div class="row g-2 small text-center mb-3">
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ ex.question_count }}</div><div class="text-muted" style="font-size:0.7rem;">Questions</div></div></div>
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ ex.total_marks }}</div><div class="text-muted" style="font-size:0.7rem;">Marks</div></div></div>
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ ex.passing_percentage|int }}%</div><div class="text-muted" style="font-size:0.7rem;">Pass</div></div></div>
+        </div>
+        <div class="small text-muted mb-3"><i class="bi bi-calendar-event me-1"></i>{{ ex.exam_date|fmt_dt }}</div>
+        {% if ex.latest_attempt_status in ('submitted', 'auto_submitted', 'terminated') %}
+          <a href="{{ url_for('student.result_detail', attempt_id=ex.latest_attempt_id) }}" class="btn btn-soft w-100">
+            <i class="bi bi-bar-chart-fill me-1"></i> View Result
+          </a>
+        {% elif ex.latest_attempt_status in ('in_progress', 'flagged_for_review') %}
+          <a href="{{ url_for('student.exam_take', attempt_id=ex.latest_attempt_id) }}" class="btn btn-warning fw-semibold w-100">
+            <i class="bi bi-arrow-repeat me-1"></i> Resume Examination
+          </a>
+        {% else %}
+          <a href="{{ url_for('student.exam_verify', exam_id=ex.id) }}" class="btn btn-brand w-100">
+            <i class="bi bi-shield-check me-1"></i> Verify & Start Exam
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12">
+    <div class="ui-card p-5 text-center text-muted">
+      <i class="bi bi-journal-x fs-1 d-block mb-2 opacity-50"></i>
+      No examinations matched your filter criteria.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Question Management{% endblock %}
+{% block page_subtitle %}Manage multiple-choice questions, answers, marks, and CSV bulk imports{% endblock %}
+{% block topbar_actions %}
+  <button type="button" class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#importCsvModal"><i class="bi bi-upload me-1"></i>Import CSV</button>
+  <button type="button" class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#addQModal"><i class="bi bi-plus-lg me-1"></i>Add Question</button>
+{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-4">
+  <div class="ui-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-9">
+        <label class="form-label small fw-semibold">Select Examination</label>
+        <select name="exam_id" class="form-select" onchange="this.form.submit()">
+          {% for ex in exams %}
+            <option value="{{ ex.id }}" {{ 'selected' if selected_exam_id == (ex.id|string) }}>{{ ex.subject_code }} — {{ ex.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <div class="p-2 bg-light rounded text-center small fw-semibold">{{ questions|length }} Question(s) Configured</div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="d-flex flex-column gap-3">
+  {% for q in questions %}
+  <div class="ui-card">
+    <div class="ui-card-body">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <span class="badge-status badge-info me-1">Q{{ loop.index }}</span>
+          <span class="badge-status badge-neutral">{{ q.marks }} mark{{ 's' if q.marks != 1 else '' }}</span>
+        </div>
+        <div class="d-flex gap-1">
+          <button type="button" class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#editQ{{ q.id }}">Edit</button>
+          <form method="post" onsubmit="return confirm('Delete this question?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="id" value="{{ q.id }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+          </form>
+        </div>
+      </div>
+      <p class="fw-semibold mb-3">{{ q.question_text }}</p>
+      <div class="row g-2 small">
+        {% for o in q.options %}
+        <div class="col-md-6">
+          <div class="p-2 rounded-3 border {{ 'border-success bg-success-subtle fw-semibold' if o.is_correct else 'bg-light' }}">
+            <span class="fw-bold me-1">{{ o.option_label }}.</span> {{ o.option_text }}
+            {% if o.is_correct %}<i class="bi bi-check-circle-fill text-success float-end"></i>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div class="modal fade" id="editQ{{ q.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <form method="post" class="modal-content border-0 shadow">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="id" value="{{ q.id }}">
+        <input type="hidden" name="examination_id" value="{{ selected_exam_id }}">
+        <div class="modal-header"><h6 class="modal-title fw-bold">Edit Question</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Question Text</label><textarea name="question_text" class="form-control" rows="2" required>{{ q.question_text }}</textarea></div>
+          <div class="row g-2 mb-3">
+            {% for o in q.options %}
+              <div class="col-md-6"><label class="form-label small fw-semibold">Option {{ o.option_label }}</label><input type="text" name="option_{{ o.option_label }}" class="form-control" value="{{ o.option_text }}" required></div>
+            {% endfor %}
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Correct Answer</label>
+              <select name="correct_option" class="form-select">
+                {% for lbl in ['A','B','C','D'] %}<option value="{{ lbl }}" {{ 'selected' if q.correct_label == lbl }}>Option {{ lbl }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Marks</label><input type="number" name="marks" class="form-control" value="{{ q.marks }}" min="1"></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-brand">Save Question</button></div>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="ui-card p-5 text-center text-muted">No questions added for this examination yet.</div>
+  {% endfor %}
+</div>
+
+<!-- Add Question Modal -->
+<div class="modal fade" id="addQModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" class="modal-content border-0 shadow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="create">
+      <input type="hidden" name="examination_id" value="{{ selected_exam_id }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">Add MCQ Question</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label small fw-semibold">Question Text *</label><textarea name="question_text" class="form-control" rows="2" required></textarea></div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-6"><label class="form-label small fw-semibold">Option A *</label><input type="text" name="option_A" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Option B *</label><input type="text" name="option_B" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Option C *</label><input type="text" name="option_C" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Option D *</label><input type="text" name="option_D" class="form-control" required></div>
+        </div>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Correct Answer *</label>
+            <select name="correct_option" class="form-select"><option value="A">Option A</option><option value="B">Option B</option><option value="C">Option C</option><option value="D">Option D</option></select>
+          </div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Marks</label><input type="number" name="marks" class="form-control" value="2" min="1"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-brand">Add Question</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- CSV Import Modal -->
+<div class="modal fade" id="importCsvModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" enctype="multipart/form-data" class="modal-content border-0 shadow">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="import_csv">
+      <input type="hidden" name="examination_id" value="{{ selected_exam_id }}">
+      <div class="modal-header"><h6 class="modal-title fw-bold">Import Questions from CSV</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body small">
+        <p class="text-secondary">Required CSV header columns:</p>
+        <code class="d-block p-2 bg-light rounded mb-3">question_text,option_a,option_b,option_c,option_d,correct_option,marks</code>
+        <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-brand">Upload & Import</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

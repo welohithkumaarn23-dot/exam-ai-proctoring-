@@ -1,0 +1,270 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Student Dashboard{% endblock %}
+{% block page_subtitle %}Overview of your examinations, scores, and biometric status{% endblock %}
+
+{% block content %}
+<!-- Welcome Banner -->
+<div class="ui-card mb-4 overflow-hidden" style="background: linear-gradient(125deg, #0b1224 0%, #152242 60%, #2e1d5e 100%); color: #fff; border: none;">
+  <div class="p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <span class="badge rounded-pill mb-2" style="background: rgba(59,130,246,0.22); color: #93c5fd;">
+        {{ current_user.student_code or 'Student' }} • {{ current_user.department or 'Engineering' }}
+      </span>
+      <h3 class="fw-extrabold mb-1">Welcome back, {{ current_user.full_name }}</h3>
+      <p class="small text-white-50 mb-0">
+        {% if face_reg %}
+          <i class="bi bi-patch-check-fill text-success me-1"></i>Biometric face profile verified and ready for examinations.
+        {% else %}
+          <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Complete face registration to unlock proctored examinations.
+        {% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      {% if not face_reg %}
+        <a href="{{ url_for('student.face_register') }}" class="btn btn-warning fw-semibold">
+          <i class="bi bi-person-bounding-box me-1"></i> Register Face
+        </a>
+      {% endif %}
+      <a href="{{ url_for('student.exams') }}" class="btn btn-brand">
+        <i class="bi bi-play-fill me-1"></i> Browse Exams
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label mb-1">Available Exams</div>
+          <div class="kpi-value" data-count-to="{{ stats.available }}">{{ stats.available }}</div>
+        </div>
+        <span class="kpi-icon" style="background: #eff6ff; color: #2563eb;"><i class="bi bi-journal-text"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label mb-1">Completed Exams</div>
+          <div class="kpi-value" data-count-to="{{ stats.completed }}">{{ stats.completed }}</div>
+        </div>
+        <span class="kpi-icon" style="background: #ecfdf5; color: #059669;"><i class="bi bi-check2-circle"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label mb-1">Upcoming Exams</div>
+          <div class="kpi-value" data-count-to="{{ stats.upcoming }}">{{ stats.upcoming }}</div>
+        </div>
+        <span class="kpi-icon" style="background: #f5f3ff; color: #7c3aed;"><i class="bi bi-calendar-event"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label mb-1">Average Score</div>
+          <div class="kpi-value" data-count-to="{{ stats.average_score }}" data-suffix="%">{{ stats.average_score }}%</div>
+        </div>
+        <span class="kpi-icon" style="background: #fff7ed; color: #ea580c;"><i class="bi bi-graph-up"></i></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Available Exams -->
+  <div class="col-lg-8">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-journal-check text-primary me-2"></i>Available Examinations</h6>
+        <a href="{{ url_for('student.exams') }}" class="btn btn-soft btn-sm">View All</a>
+      </div>
+      <div class="ui-card-body">
+        {% if exams %}
+          <div class="row g-3">
+            {% for ex in exams %}
+            <div class="col-md-6">
+              <div class="exam-card-modern">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                  <span class="badge-status badge-info">{{ ex.subject_code }}</span>
+                  <span class="small text-muted"><i class="bi bi-clock me-1"></i>{{ ex.duration_minutes }} min</span>
+                </div>
+                <h6 class="fw-bold mb-1">{{ ex.title }}</h6>
+                <div class="small text-muted mb-3">{{ ex.subject_name }}</div>
+                <div class="d-flex flex-wrap gap-3 small text-secondary mb-3 mt-auto">
+                  <span><i class="bi bi-award me-1"></i>{{ ex.total_marks }} marks</span>
+                  <span><i class="bi bi-list-ol me-1"></i>{{ ex.question_count }} Qs</span>
+                </div>
+                <div class="small text-muted mb-3"><i class="bi bi-calendar3 me-1"></i>{{ ex.exam_date|fmt_dt }}</div>
+                {% if ex.latest_attempt_status in ('submitted', 'auto_submitted', 'terminated') %}
+                  <a href="{{ url_for('student.result_detail', attempt_id=ex.latest_attempt_id) }}" class="btn btn-soft btn-sm w-100">
+                    <i class="bi bi-bar-chart me-1"></i> View Result
+                  </a>
+                {% elif ex.latest_attempt_status in ('in_progress', 'flagged_for_review') %}
+                  <a href="{{ url_for('student.exam_take', attempt_id=ex.latest_attempt_id) }}" class="btn btn-warning btn-sm w-100 fw-semibold">
+                    <i class="bi bi-arrow-repeat me-1"></i> Resume Examination
+                  </a>
+                {% else %}
+                  <a href="{{ url_for('student.exam_verify', exam_id=ex.id) }}" class="btn btn-brand btn-sm w-100">
+                    <i class="bi bi-shield-check me-1"></i> Start Examination
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center py-4 text-muted">No published examinations available right now.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Performance Chart -->
+    <div class="ui-card">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-activity text-primary me-2"></i>Performance Trend</h6>
+        <span class="small text-muted">From evaluated results</span>
+      </div>
+      <div class="ui-card-body">
+        {% if perf_scores %}
+          <canvas id="studentPerfChart" height="110"></canvas>
+        {% else %}
+          <div class="text-center py-4 text-muted small">
+            <i class="bi bi-bar-chart-line fs-2 d-block mb-2 opacity-50"></i>
+            Complete an examination to visualize your score trend here.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Activity & Notifications -->
+  <div class="col-lg-4">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-person-badge text-primary me-2"></i>Student Profile</h6>
+        <a href="{{ url_for('student.profile') }}" class="btn btn-soft btn-sm">Edit</a>
+      </div>
+      <div class="ui-card-body">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          {% if face_reg %}
+            <img src="{{ url_for('student.serve_face_image', user_id=current_user.id) }}" alt="Registered face"
+                 class="rounded-circle object-fit-cover border" style="width: 56px; height: 56px;">
+          {% else %}
+            <div class="avatar-circle" style="width: 56px; height: 56px; font-size: 1.25rem;">{{ current_user.full_name[:1]|upper }}</div>
+          {% endif %}
+          <div>
+            <div class="fw-bold">{{ current_user.full_name }}</div>
+            <div class="small text-muted font-mono">{{ current_user.student_code }}</div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <span class="text-muted">Face ID</span>
+          {% if face_reg %}
+            <span class="badge-status badge-normal"><i class="bi bi-check-circle"></i> Registered</span>
+          {% else %}
+            <span class="badge-status badge-warning"><i class="bi bi-exclamation-circle"></i> Pending</span>
+          {% endif %}
+        </div>
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <span class="text-muted">Voice Alerts</span>
+          <span class="fw-semibold">{{ 'Enabled' if current_user.audio_enabled else 'Muted' }}</span>
+        </div>
+        <div class="d-flex justify-content-between small pt-1">
+          <span class="text-muted">Semester</span>
+          <span class="fw-semibold">{{ current_user.semester or '—' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ui-card mb-4">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Recent Activity</h6>
+      </div>
+      <div class="ui-card-body p-0">
+        {% if recent_activity %}
+          <ul class="list-group list-group-flush">
+            {% for act in recent_activity %}
+            <li class="list-group-item px-3 py-2">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="small">
+                  <div class="fw-semibold">{{ act.exam_title }}</div>
+                  <div class="text-muted" style="font-size: 0.74rem;">{{ act.updated_at|fmt_dt }}</div>
+                </div>
+                <span class="badge-status {{ 'badge-normal' if act.status in ('submitted','auto_submitted') else ('badge-critical' if act.status in ('flagged_for_review','terminated') else 'badge-info') }}">
+                  {{ act.status|pretty_label }}
+                </span>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p-4 text-center small text-muted">No examination attempts yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ui-card">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bell text-warning me-2"></i>Proctoring Alerts</h6>
+      </div>
+      <div class="ui-card-body p-0">
+        {% if notifications %}
+          <ul class="list-group list-group-flush">
+            {% for n in notifications %}
+            <li class="list-group-item px-3 py-2 small">
+              <div class="d-flex justify-content-between">
+                <strong class="text-dark">{{ n.violation_type|pretty_label }}</strong>
+                <span class="badge-status badge-{{ n.severity }}">{{ n.severity|title }}</span>
+              </div>
+              <div class="text-muted" style="font-size: 0.75rem;">{{ n.exam_title }} • {{ n.occurred_at|fmt_dt }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p-4 text-center small text-success">
+            <i class="bi bi-shield-check fs-4 d-block mb-1"></i>No proctoring alerts recorded.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if perf_scores %}
+<script>
+  new Chart(document.getElementById('studentPerfChart'), {
+    type: 'line',
+    data: {
+      labels: {{ perf_labels|tojson }},
+      datasets: [{
+        label: 'Score (%)',
+        data: {{ perf_scores|tojson }},
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59, 130, 246, 0.12)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: '#2563eb'
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Settings{% endblock %}
+{% block page_subtitle %}Configure voice alert audio preferences and account security{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-volume-up-fill text-primary me-2"></i>Voice Alert Preferences</h6></div>
+      <div class="ui-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="audio">
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="audio_enabled" id="audioEnabled" {{ 'checked' if current_user.audio_enabled }}>
+            <label class="form-check-label fw-semibold" for="audioEnabled">Enable Real-Time AI Voice Warnings</label>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Voice Volume (<span id="volLbl">{{ (current_user.voice_volume * 100)|int }}%</span>)</label>
+            <input type="range" class="form-range" name="voice_volume" id="voiceVol" min="0.1" max="1.0" step="0.05" value="{{ current_user.voice_volume }}">
+          </div>
+          <div class="mb-4">
+            <label class="form-label small fw-semibold">Voice Speed (<span id="spdLbl">{{ current_user.voice_speed }}x</span>)</label>
+            <input type="range" class="form-range" name="voice_speed" id="voiceSpd" min="0.75" max="1.5" step="0.05" value="{{ current_user.voice_speed }}">
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-brand">Save Audio Settings</button>
+            <button type="button" class="btn btn-soft" id="btnTestAudio"><i class="bi bi-play-circle me-1"></i>Test Speaker</button>
+          </div>
+        </form>
+        <hr class="my-4">
+        <div class="small fw-semibold mb-2">Available Pre-Generated Voice Alerts ({{ audio_inventory|length }})</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for fname, meta in audio_inventory.items() %}
+            <button type="button" class="btn btn-soft btn-sm" data-play-sample="{{ fname }}" {{ 'disabled' if not meta.exists }}>
+              <i class="bi bi-volume-up me-1"></i>{{ fname.replace('.mp3','')|pretty_label }}
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-lock-fill text-primary me-2"></i>Change Password</h6></div>
+      <div class="ui-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Current Password</label>
+            <input type="password" name="current_password" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input type="password" id="regPassword" name="new_password" class="form-control" required>
+            <div class="pw-strength-bar"><div class="pw-strength-fill" id="pwStrengthFill"></div></div>
+            <div id="pwStrengthLabel" class="small text-muted mt-1">Min 8 chars, A-Z, a-z, 0-9</div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label small fw-semibold">Confirm New Password</label>
+            <input type="password" name="confirm_password" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-brand">Update Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/voice_alerts.js') }}"></script>
+<script>
+  const vol = document.getElementById('voiceVol');
+  const spd = document.getElementById('voiceSpd');
+  const svc = new VoiceAlertService({ volume: vol.value, speed: spd.value });
+  vol.addEventListener('input', () => { document.getElementById('volLbl').textContent = Math.round(vol.value * 100) + '%'; svc.setVolume(vol.value); });
+  spd.addEventListener('input', () => { document.getElementById('spdLbl').textContent = spd.value + 'x'; svc.setSpeed(spd.value); });
+  document.getElementById('btnTestAudio').addEventListener('click', () => svc.playTest('look_straight.mp3'));
+  document.querySelectorAll('[data-play-sample]').forEach((btn) => {
+    btn.addEventListener('click', () => svc.playTest(btn.dataset.playSample));
+  });
+</script>
+{% endblock %}

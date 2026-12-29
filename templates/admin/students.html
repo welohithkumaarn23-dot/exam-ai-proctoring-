@@ -1,0 +1,67 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Student Management{% endblock %}
+{% block page_subtitle %}Search, filter, inspect, and activate or deactivate student accounts{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-4">
+  <div class="ui-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Search Students</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Name, email, or Student ID...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Filter Status</label>
+        <select name="status" class="form-select">
+          <option value="all" {{ 'selected' if status == 'all' }}>All Students</option>
+          <option value="active" {{ 'selected' if status == 'active' }}>Active Only</option>
+          <option value="inactive" {{ 'selected' if status == 'inactive' }}>Deactivated Only</option>
+          <option value="no_face" {{ 'selected' if status == 'no_face' }}>Missing Face ID</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-brand flex-grow-1">Apply Filter</button>
+        <a href="{{ url_for('admin.students') }}" class="btn btn-soft">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern table-sm mb-0">
+        <thead>
+          <tr><th>Student</th><th>Student ID</th><th class="d-none d-xl-table-cell">Department</th><th>Face ID</th><th>Attempts</th><th>Violations</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr>
+            <td><div class="fw-semibold">{{ s.full_name }}</div><div class="small text-muted">{{ s.email }}</div></td>
+            <td class="font-mono small text-nowrap">{{ s.student_code or '—' }}</td>
+            <td class="small d-none d-xl-table-cell">{{ s.department or '—' }}</td>
+            <td>{% if s.has_face %}<span class="badge-status badge-normal"><i class="bi bi-check-circle"></i> Registered</span>{% else %}<span class="badge-status badge-warning">Pending</span>{% endif %}</td>
+            <td>{{ s.attempt_count }}</td>
+            <td><span class="badge-status {{ 'badge-normal' if s.violation_count == 0 else 'badge-critical' }}">{{ s.violation_count }}</span></td>
+            <td>{% if s.is_active %}<span class="badge-status badge-normal">Active</span>{% else %}<span class="badge-status badge-neutral">Inactive</span>{% endif %}</td>
+            <td class="text-nowrap">
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('admin.student_detail', user_id=s.id) }}" class="btn btn-soft btn-sm">Profile</a>
+                <form method="post" action="{{ url_for('admin.toggle_student', user_id=s.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if s.is_active else 'btn-outline-success' }}">
+                    {{ 'Deactivate' if s.is_active else 'Activate' }}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No students found matching your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Pre-Examination Identity & Audio Verification{% endblock %}
+{% block page_subtitle %}{{ exam.title }} • {{ exam.subject_name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="ui-card">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-person-check-fill text-primary me-2"></i>Live Biometric Face Verification</h6>
+        <span class="badge-status badge-warning" id="verifyStatusBadge">Pending Verification</span>
+      </div>
+      <div class="ui-card-body">
+        <div class="camera-stage state-normal mb-3" id="verifyStage">
+          <video id="verifyVideo" autoplay playsinline muted></video>
+          <canvas id="verifyOverlay"></canvas>
+          <div class="face-guide-oval"></div>
+          <div class="camera-hud-top">
+            <span class="hud-pill" id="verifyHudState"><i class="bi bi-shield"></i> Ready to verify</span>
+            <span class="hud-pill" id="verifyHudScore">SFace Cosine Match</span>
+          </div>
+        </div>
+        <canvas id="verifyCap" class="d-none"></canvas>
+
+        <div id="verifyMessage" class="alert alert-light border small mb-3">
+          Click <strong>Verify My Face</strong> to compare your live webcam image against your registered biometric profile.
+        </div>
+
+        <button type="button" class="btn btn-brand w-100 py-2" id="btnVerifyFace" disabled>
+          <i class="bi bi-shield-check me-1"></i> Verify My Face
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <!-- Exam Summary -->
+    <div class="ui-card mb-4">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Examination Overview</h6></div>
+      <div class="ui-card-body small">
+        <h6 class="fw-bold text-dark mb-1">{{ exam.title }}</h6>
+        <div class="text-muted mb-3">{{ exam.subject_code }} — {{ exam.subject_name }}</div>
+        <div class="row g-2 text-center mb-3">
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ exam.question_count }}</div><div class="text-muted" style="font-size:0.7rem;">Questions</div></div></div>
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ exam.duration_minutes }}m</div><div class="text-muted" style="font-size:0.7rem;">Duration</div></div></div>
+          <div class="col-4"><div class="bg-light rounded p-2"><div class="fw-bold">{{ exam.total_marks }}</div><div class="text-muted" style="font-size:0.7rem;">Marks</div></div></div>
+        </div>
+        <div class="d-flex flex-column gap-1 text-secondary">
+          <div><i class="bi bi-eye text-primary me-1"></i>Head-pose & looking-away monitoring active</div>
+          <div><i class="bi bi-phone text-danger me-1"></i>YOLOv8n mobile phone detection active</div>
+          <div><i class="bi bi-people text-warning me-1"></i>Multiple person & face disappearance alerts active</div>
+          <div><i class="bi bi-window-x text-danger me-1"></i>Tab switch, focus loss & copy/paste restrictions</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice Alert Audio Verification -->
+    <div class="ui-card mb-4">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-volume-up-fill text-primary me-2"></i>Audio Alert Check</h6>
+        <span class="badge-status badge-warning" id="audioBadge">Not Tested</span>
+      </div>
+      <div class="ui-card-body small">
+        <p class="text-secondary mb-3">The proctoring engine plays automatic voice warnings when suspicious activity is detected. Test your speakers and confirm audio is audible.</p>
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" class="btn btn-soft flex-grow-1" id="btnAudioTest">
+            <i class="bi bi-play-circle-fill me-1"></i> Test Voice Alert Audio
+          </button>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="chkAudioConfirm">
+          <label class="form-check-label fw-semibold" for="chkAudioConfirm">I confirm my speakers are on and I heard the voice alert.</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Engine Diagnostics & Start Gate -->
+    <div class="ui-card">
+      <div class="ui-card-body">
+        <div class="d-flex flex-column gap-2 small mb-3">
+          <div class="d-flex justify-content-between">
+            <span>Face Detector (YuNet)</span>
+            <span class="badge-status {{ 'badge-normal' if ai_status.face_detector_ready else 'badge-critical' }}">{{ 'Ready' if ai_status.face_detector_ready else 'Missing' }}</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>Face Recognizer (SFace)</span>
+            <span class="badge-status {{ 'badge-normal' if ai_status.face_recognizer_ready else 'badge-critical' }}">{{ 'Ready' if ai_status.face_recognizer_ready else 'Missing' }}</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>Phone Detector (YOLOv8n)</span>
+            <span class="badge-status {{ 'badge-normal' if ai_status.object_detector_ready else 'badge-warning' }}">{{ 'Ready' if ai_status.object_detector_ready else 'Unavailable' }}</span>
+          </div>
+        </div>
+        <div class="alert alert-light border small py-2 mb-3 text-muted">
+          <i class="bi bi-shield-lock me-1"></i>Privacy notice: No continuous video is recorded. A single snapshot is captured only when a violation is triggered for admin review.
+        </div>
+        <button type="button" class="btn btn-brand w-100 py-2" id="btnStartExam" disabled>
+          <i class="bi bi-lock-fill me-1"></i> Start Proctored Examination
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/voice_alerts.js') }}"></script>
+<script>
+(function() {
+  const EXAM_ID = {{ exam.id }};
+  const video = document.getElementById('verifyVideo');
+  const overlay = document.getElementById('verifyOverlay');
+  const ctx = overlay.getContext('2d');
+  const cap = document.getElementById('verifyCap');
+  const stage = document.getElementById('verifyStage');
+  const statusBadge = document.getElementById('verifyStatusBadge');
+  const hudState = document.getElementById('verifyHudState');
+  const hudScore = document.getElementById('verifyHudScore');
+  const msgBox = document.getElementById('verifyMessage');
+  const btnVerify = document.getElementById('btnVerifyFace');
+  const btnAudioTest = document.getElementById('btnAudioTest');
+  const chkAudio = document.getElementById('chkAudioConfirm');
+  const audioBadge = document.getElementById('audioBadge');
+  const btnStart = document.getElementById('btnStartExam');
+
+  let stream = null;
+  let verifiedAttemptId = null;
+  let faceVerified = false;
+  let audioTested = false;
+
+  const voice = new VoiceAlertService({
+    volume: {{ current_user.voice_volume or 0.9 }},
+    speed: {{ current_user.voice_speed or 1.0 }},
+    onStatusChange: (statusText) => {
+      if (statusText === 'Audio verified') {
+        audioTested = true;
+        audioBadge.className = 'badge-status badge-normal';
+        audioBadge.textContent = 'Audio Verified';
+      }
+    }
+  });
+
+  function updateStartGate() {
+    const ready = faceVerified && verifiedAttemptId && chkAudio.checked;
+    btnStart.disabled = !ready;
+    if (ready) {
+      btnStart.innerHTML = '<i class="bi bi-play-circle-fill me-1"></i> Start Proctored Examination';
+    } else if (!faceVerified) {
+      btnStart.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Complete Face Verification First';
+    } else {
+      btnStart.innerHTML = '<i class="bi bi-volume-up me-1"></i> Confirm Audio Alert Check';
+    }
+  }
+
+  async function initCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      btnVerify.disabled = false;
+    } catch (err) {
+      msgBox.className = 'alert alert-danger small mb-3';
+      msgBox.textContent = `Camera permission error: ${err.message}. Examination cannot start without webcam access.`;
+      statusBadge.className = 'badge-status badge-critical';
+      statusBadge.textContent = 'Camera Blocked';
+    }
+  }
+
+  btnAudioTest.addEventListener('click', async () => {
+    btnAudioTest.disabled = true;
+    const ok = await voice.playTest('look_straight.mp3');
+    btnAudioTest.disabled = false;
+    if (ok) {
+      chkAudio.checked = true;
+      ProctorUI.showToast('Audio Check Passed', 'Voice warning speakers verified successfully.', 'success');
+    } else {
+      ProctorUI.showToast('Audio Blocked', 'Browser blocked audio playback. Check speaker/mute settings.', 'warning');
+    }
+    updateStartGate();
+  });
+
+  chkAudio.addEventListener('change', updateStartGate);
+
+  btnVerify.addEventListener('click', async () => {
+    if (!video.videoWidth) return;
+    btnVerify.disabled = true;
+    statusBadge.className = 'badge-status badge-info';
+    statusBadge.textContent = 'Verifying Identity...';
+    hudState.innerHTML = '<i class="bi bi-hourglass-split"></i> Verifying identity...';
+
+    cap.width = video.videoWidth;
+    cap.height = video.videoHeight;
+    cap.getContext('2d').drawImage(video, 0, 0, cap.width, cap.height);
+    const frame = cap.toDataURL('image/jpeg', 0.9);
+
+    const res = await ProctorUI.apiFetch('/api/face/verify', {
+      method: 'POST',
+      body: JSON.stringify({ exam_id: EXAM_ID, image: frame, audio_confirmed: chkAudio.checked }),
+    });
+    btnVerify.disabled = false;
+
+    overlay.width = video.videoWidth;
+    overlay.height = video.videoHeight;
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    const data = res.data || {};
+    (data.faces || []).forEach((f) => {
+      const [x, y, w, h] = f.bbox;
+      ctx.strokeStyle = data.verified ? '#10b981' : '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, w, h);
+    });
+
+    if (data.similarity !== undefined) {
+      hudScore.textContent = `Similarity: ${Number(data.similarity).toFixed(2)}`;
+    }
+
+    if (res.ok && data.verified) {
+      faceVerified = true;
+      verifiedAttemptId = data.attempt_id;
+      stage.className = 'camera-stage state-normal mb-3';
+      statusBadge.className = 'badge-status badge-normal';
+      statusBadge.innerHTML = '<i class="bi bi-check-circle-fill"></i> Face Verified';
+      hudState.innerHTML = '<i class="bi bi-patch-check-fill text-success"></i> Face verified';
+      msgBox.className = 'alert alert-success small mb-3';
+      msgBox.textContent = data.message;
+      ProctorUI.showToast('Identity Verified', data.message, 'success');
+    } else {
+      faceVerified = false;
+      verifiedAttemptId = null;
+      stage.className = 'camera-stage state-critical mb-3';
+      statusBadge.className = 'badge-status badge-critical';
+      const statusTextMap = {
+        mismatch: 'Face Mismatch',
+        no_face: 'No Face Detected',
+        multiple_faces: 'Multiple Faces',
+        not_registered: 'Not Registered',
+      };
+      statusBadge.textContent = statusTextMap[data.status] || 'Verification Failed';
+      hudState.textContent = statusBadge.textContent;
+      msgBox.className = 'alert alert-danger small mb-3';
+      msgBox.textContent = data.message || data.error || 'Face verification failed. Please retry.';
+      if (data.status === 'mismatch') {
+        voice.playTest('face_mismatch.mp3');
+      } else if (data.status === 'no_face') {
+        voice.playTest('face_missing.mp3');
+      } else if (data.status === 'multiple_faces') {
+        voice.playTest('multiple_persons.mp3');
+      }
+      ProctorUI.showToast(statusBadge.textContent, msgBox.textContent, 'critical');
+    }
+    updateStartGate();
+  });
+
+  btnStart.addEventListener('click', async () => {
+    if (!verifiedAttemptId || !faceVerified) return;
+    btnStart.disabled = true;
+    btnStart.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Starting Examination...';
+    const res = await ProctorUI.apiFetch(`/api/exam/${EXAM_ID}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ attempt_id: verifiedAttemptId, audio_confirmed: chkAudio.checked }),
+    });
+    if (res.ok && res.data.redirect_url) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      window.location.href = res.data.redirect_url;
+    } else {
+      btnStart.disabled = false;
+      ProctorUI.showToast('Unable to Start', (res.data && res.data.error) || 'Failed to launch examination.', 'critical');
+      updateStartGate();
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+  });
+
+  initCamera();
+})();
+</script>
+{% endblock %}

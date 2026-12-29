@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block body_class %}landing-body{% endblock %}
+{% block title %}ProctorAI — AI-Based Online Exam Proctoring System{% endblock %}
+
+{% block body %}
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg landing-nav navbar-dark">
+  <div class="container">
+    <a class="brand-mark text-white" href="#home">
+      <span class="brand-icon"><i class="bi bi-shield-check"></i></span>
+      <span>ProctorAI</span>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navMenu">
+      <ul class="navbar-nav mx-auto gap-lg-3">
+        <li class="nav-item"><a class="nav-link text-white-50" href="#home">Home</a></li>
+        <li class="nav-item"><a class="nav-link text-white-50" href="#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link text-white-50" href="#how-it-works">How It Works</a></li>
+        <li class="nav-item"><a class="nav-link text-white-50" href="#about">About</a></li>
+      </ul>
+      <div class="d-flex gap-2 mt-3 mt-lg-0">
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('admin.dashboard' if current_user.role == 'admin' else 'student.dashboard') }}" class="btn btn-brand btn-sm px-3">
+            <i class="bi bi-grid-fill me-1"></i> Dashboard
+          </a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="btn btn-glass btn-sm px-3">Login</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-brand btn-sm px-3">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section id="home" class="hero-section">
+  <div class="hero-grid-bg"></div>
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <div class="hero-badge">
+          <span class="pulse-dot"></span> Real-Time Computer Vision & Neural Voice Alerts
+        </div>
+        <h1 class="display-5 fw-extrabold mb-3" style="line-height: 1.12;">
+          Redefining Online Examinations with <span class="text-gradient">AI-Powered Security</span>
+        </h1>
+        <p class="lead text-white-50 mb-4" style="font-size: 1.08rem;">
+          A smarter, safer and more reliable examination platform powered by artificial intelligence,
+          biometric face verification, real-time object detection, and automated voice warnings.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mb-4">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-brand px-4 py-2">
+            Get Started <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <a href="#features" class="btn btn-glass px-4 py-2">
+            <i class="bi bi-play-circle me-1"></i> Explore Features
+          </a>
+        </div>
+        <div class="d-flex flex-wrap gap-4 small text-white-50">
+          <span><i class="bi bi-check-circle-fill text-info me-1"></i> YuNet + SFace Biometrics</span>
+          <span><i class="bi bi-check-circle-fill text-info me-1"></i> YOLOv8n Phone Detection</span>
+          <span><i class="bi bi-check-circle-fill text-info me-1"></i> Live Voice Escalation</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-visual-card">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex align-items-center gap-2">
+              <span class="pulse-dot"></span>
+              <span class="small fw-semibold text-white">AI Live Proctor Monitor</span>
+            </div>
+            <span class="badge rounded-pill" style="background: rgba(16,185,129,0.2); color: #6ee7b7;">Verified • 99.4%</span>
+          </div>
+
+          <div class="scanner-viewport">
+            <div class="scan-line"></div>
+            <!-- Vector AI Face Mesh Illustration -->
+            <svg width="210" height="210" viewBox="0 0 210 210" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="20" y="20" width="170" height="170" rx="18" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.7"/>
+              <path d="M20 48V28C20 23.6 23.6 20 28 20H48" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+              <path d="M162 20H182C186.4 20 190 23.6 190 28V48" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+              <path d="M190 162V182C190 186.4 186.4 190 182 190H162" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+              <path d="M48 190H28C23.6 190 20 186.4 20 182V162" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="105" cy="100" rx="46" ry="58" stroke="#8b5cf6" stroke-width="2" opacity="0.9"/>
+              <circle cx="88" cy="88" r="4" fill="#22d3ee"/>
+              <circle cx="122" cy="88" r="4" fill="#22d3ee"/>
+              <circle cx="105" cy="108" r="3.5" fill="#60a5fa"/>
+              <circle cx="90" cy="128" r="3" fill="#a78bfa"/>
+              <circle cx="120" cy="128" r="3" fill="#a78bfa"/>
+              <line x1="88" y1="88" x2="122" y2="88" stroke="#22d3ee" stroke-width="1" opacity="0.6"/>
+              <line x1="88" y1="88" x2="105" y2="108" stroke="#60a5fa" stroke-width="1" opacity="0.6"/>
+              <line x1="122" y1="88" x2="105" y2="108" stroke="#60a5fa" stroke-width="1" opacity="0.6"/>
+              <line x1="105" y1="108" x2="90" y2="128" stroke="#a78bfa" stroke-width="1" opacity="0.6"/>
+              <line x1="105" y1="108" x2="120" y2="128" stroke="#a78bfa" stroke-width="1" opacity="0.6"/>
+            </svg>
+            <div class="position-absolute bottom-0 start-0 end-0 p-2 px-3 d-flex justify-content-between small" style="background: rgba(6,11,25,0.82); color: #93c5fd;">
+              <span><i class="bi bi-camera-video me-1"></i> Head Pose: Centered</span>
+              <span><i class="bi bi-phone me-1"></i> Phone: None</span>
+            </div>
+          </div>
+
+          <div class="row g-2 mt-3">
+            <div class="col-4">
+              <div class="p-2 rounded-3 text-center" style="background: rgba(255,255,255,0.05);">
+                <div class="fw-bold text-info">128-D</div>
+                <div style="font-size: 0.7rem;" class="text-white-50">SFace Vector</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded-3 text-center" style="background: rgba(255,255,255,0.05);">
+                <div class="fw-bold text-success">0</div>
+                <div style="font-size: 0.7rem;" class="text-white-50">Active Alerts</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded-3 text-center" style="background: rgba(255,255,255,0.05);">
+                <div class="fw-bold" style="color: #c4b5fd;"><i class="bi bi-volume-up-fill"></i> ON</div>
+                <div style="font-size: 0.7rem;" class="text-white-50">Voice Alerts</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Live DB Statistics Band -->
+<section class="py-4" style="background: #0d1630; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08);">
+  <div class="container">
+    <div class="row text-center g-4">
+      <div class="col-6 col-md-3">
+        <div class="h2 fw-extrabold text-white mb-0" data-count-to="{{ stats.total_students }}">{{ stats.total_students }}</div>
+        <div class="small text-white-50">Registered Students</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="h2 fw-extrabold text-info mb-0" data-count-to="{{ stats.total_exams }}">{{ stats.total_exams }}</div>
+        <div class="small text-white-50">Published Examinations</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="h2 fw-extrabold mb-0" style="color: #a78bfa;" data-count-to="{{ stats.total_subjects }}">{{ stats.total_subjects }}</div>
+        <div class="small text-white-50">Academic Subjects</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="h2 fw-extrabold text-success mb-0" data-count-to="{{ stats.integrity_rate }}" data-suffix="%">{{ stats.integrity_rate }}%</div>
+        <div class="small text-white-50">Clean Integrity Rate</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Section -->
+<section id="features" class="light-section">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 650px;">
+      <span class="badge-status badge-info mb-2">Platform Capabilities</span>
+      <h2 class="fw-extrabold mb-2">Enterprise-Grade Integrity Protection</h2>
+      <p class="text-secondary mb-0">Built with production computer vision models, real-time WebSockets, and a transparent human-in-the-loop administrator review workflow.</p>
+    </div>
+    <div class="row g-4">
+      {% set features = [
+        ('bi-person-bounding-box', 'AI Face Verification', 'Matches live webcam captures against registered 128-D SFace embeddings via cosine similarity before and during exams.', '#eff6ff', '#2563eb'),
+        ('bi-camera-video-fill', 'Real-Time Webcam Monitoring', 'Continuous YuNet CNN multi-face detection, face disappearance tracking, and anthropometric 3D head-pose estimation.', '#f5f3ff', '#7c3aed'),
+        ('bi-volume-up-fill', 'AI Voice Alert System', 'Natural neural English audio warnings trigger immediately when looking away, phone use, multiple people, or mismatches occur.', '#fff7ed', '#ea580c'),
+        ('bi-phone-fill', 'Suspicious Activity Detection', 'YOLOv8n ONNX object detection identifies mobile phones with bounding boxes, plus tab-switch, focus-loss, and shortcut locks.', '#fef2f2', '#dc2626'),
+        ('bi-clipboard-check-fill', 'Automated Result Evaluation', 'Instant MCQ scoring, percentage computation, marks breakdown, charts, and secure MySQL persistence on submit or timeout.', '#ecfdf5', '#059669'),
+        ('bi-speedometer2', 'Admin Monitoring Dashboard', 'Live SocketIO alerts, violation evidence snapshots, subject/exam/question CRUD, CSV exports, and AI threshold tuning.', '#f0f9ff', '#0284c7')
+      ] %}
+      {% for icon, title, desc, bg, fg in features %}
+      <div class="col-md-6 col-lg-4">
+        <div class="feature-card">
+          <div class="feature-icon" style="background: {{ bg }}; color: {{ fg }};">
+            <i class="bi {{ icon }}"></i>
+          </div>
+          <h5 class="fw-bold mb-2">{{ title }}</h5>
+          <p class="text-secondary small mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" class="navy-section">
+  <div class="container">
+    <div class="text-center mx-auto mb-5" style="max-width: 640px;">
+      <span class="hero-badge mb-2">End-to-End Workflow</span>
+      <h2 class="fw-extrabold text-white mb-2">How ProctorAI Secures Every Exam</h2>
+      <p class="text-white-50 mb-0">Six seamless stages from student onboarding to evaluated results and administrator audit review.</p>
+    </div>
+    <div class="row g-4">
+      {% set steps = [
+        ('01', 'Register Account', 'Create your student account and receive a unique auto-generated Student ID.'),
+        ('02', 'Face Registration', 'Capture a guided webcam photo to extract and securely store your biometric SFace embedding.'),
+        ('03', 'Identity & Audio Check', 'Pass live face verification and test voice warning speakers before starting any exam.'),
+        ('04', 'Attend Examination', 'Take the timed MCQ assessment inside a clean, distraction-free proctored console.'),
+        ('05', 'AI Monitors & Warns', 'Computer vision tracks gaze, persons, phones, and tabs—issuing real-time voice warnings.'),
+        ('06', 'Receive Results', 'View instant automated scores, performance charts, and transparent review status.')
+      ] %}
+      {% for num, title, desc in steps %}
+      <div class="col-md-6 col-lg-4">
+        <div class="step-card">
+          <div class="step-num">{{ num }}</div>
+          <h5 class="fw-bold text-white mb-2">{{ title }}</h5>
+          <p class="small text-white-50 mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- About Section -->
+<section id="about" class="light-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="badge-status badge-violet mb-2">About the Project</span>
+        <h2 class="fw-extrabold mb-3">Built for Fairness, Privacy & Academic Integrity</h2>
+        <p class="text-secondary">
+          Traditional online examinations struggle with impersonation, off-screen assistance, mobile phone lookup, and browser tab switching.
+          ProctorAI solves these challenges using genuine, local ONNX computer vision models—without streaming student video to third-party clouds or storing continuous recordings.
+        </p>
+        <p class="text-secondary mb-4">
+          Importantly, our platform follows a <strong>human-in-the-loop</strong> principle: AI detects and warns automatically, records timestamped evidence, and flags repeated incidents for administrator review rather than making unfair automated accusations.
+        </p>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-brand">Create Student Account</a>
+      </div>
+      <div class="col-lg-6">
+        <div class="ui-card p-4">
+          <h6 class="fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>Technology Architecture</h6>
+          <div class="d-flex flex-column gap-3 small">
+            <div class="d-flex justify-content-between border-bottom pb-2">
+              <span class="text-muted">Backend & Real-Time</span>
+              <span class="fw-semibold">Python • Flask • Flask-SocketIO • REST API</span>
+            </div>
+            <div class="d-flex justify-content-between border-bottom pb-2">
+              <span class="text-muted">Relational Database</span>
+              <span class="fw-semibold">MySQL / MariaDB (13 Normalized Tables)</span>
+            </div>
+            <div class="d-flex justify-content-between border-bottom pb-2">
+              <span class="text-muted">Face Detection & Matching</span>
+              <span class="fw-semibold">OpenCV YuNet + SFace 128-D ONNX</span>
+            </div>
+            <div class="d-flex justify-content-between border-bottom pb-2">
+              <span class="text-muted">Object & Head-Pose AI</span>
+              <span class="fw-semibold">YOLOv8n ONNX + solvePnP Landmarks</span>
+            </div>
+            <div class="d-flex justify-content-between border-bottom pb-2">
+              <span class="text-muted">Voice Warning Engine</span>
+              <span class="fw-semibold">Edge Neural TTS MP3 Queue (7 Alerts)</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Security Stack</span>
+              <span class="fw-semibold">Scrypt Hash • RBAC • CSRF • Parameterized SQL</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer style="background: var(--navy-950); color: #94a3b8; padding: 3rem 0 2rem; border-top: 1px solid rgba(255,255,255,0.07);">
+  <div class="container">
+    <div class="row g-4 mb-4">
+      <div class="col-md-5">
+        <a class="brand-mark text-white mb-2" href="#home">
+          <span class="brand-icon"><i class="bi bi-shield-check"></i></span>
+          <span>ProctorAI</span>
+        </a>
+        <p class="small mb-0 mt-2">AI-Based Online Exam Proctoring System designed for academic integrity, biometric security, and real-time voice-guided monitoring.</p>
+      </div>
+      <div class="col-6 col-md-3">
+        <h6 class="text-white fw-bold mb-3">Platform</h6>
+        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+          <li><a href="#home" class="text-decoration-none text-white-50">Home</a></li>
+          <li><a href="#features" class="text-decoration-none text-white-50">Features</a></li>
+          <li><a href="#how-it-works" class="text-decoration-none text-white-50">How It Works</a></li>
+          <li><a href="{{ url_for('auth.login') }}" class="text-decoration-none text-white-50">Login Portal</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-4">
+        <h6 class="text-white fw-bold mb-3">Contact & Support</h6>
+        <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+          <li><i class="bi bi-envelope me-2 text-info"></i>support@proctorai.edu</li>
+          <li><i class="bi bi-shield-lock me-2 text-info"></i>Exam Integrity Cell — Engineering Campus</li>
+          <li><a href="{{ url_for('auth.api_health') }}" class="text-decoration-none text-white-50"><i class="bi bi-activity me-2 text-success"></i>System Health API</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-top border-secondary border-opacity-25 pt-3 d-flex flex-wrap justify-content-between small">
+      <span>© 2026 ProctorAI — AI-Based Online Exam Proctoring System.</span>
+      <span>Built for Final-Year Engineering Demonstration</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}

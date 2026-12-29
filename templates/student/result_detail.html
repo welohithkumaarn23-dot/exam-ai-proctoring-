@@ -1,0 +1,102 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Examination Result Report{% endblock %}
+{% block page_subtitle %}{{ result.exam_title }} • {{ result.subject_name }}{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('student.results') }}" class="btn btn-soft btn-sm"><i class="bi bi-arrow-left me-1"></i>All Results</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="ui-card h-100">
+      <div class="ui-card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div>
+            <span class="badge-status badge-info mb-2">{{ result.subject_code }}</span>
+            <h4 class="fw-extrabold mb-1">{{ result.exam_title }}</h4>
+            <div class="small text-muted">Evaluated on {{ result.evaluated_at|fmt_dt }}</div>
+          </div>
+          <div class="text-end">
+            <span class="badge-status fs-6 px-3 py-2 {{ 'badge-normal' if result.result_status == 'pass' else ('badge-warning' if result.result_status == 'under_review' else 'badge-critical') }}">
+              {{ result.result_status|pretty_label }}
+            </span>
+          </div>
+        </div>
+
+        <div class="row g-3 text-center">
+          <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3"><div class="small text-muted">Marks Obtained</div><div class="h4 fw-extrabold mb-0">{{ result.marks_obtained }} / {{ result.total_marks }}</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3"><div class="small text-muted">Percentage</div><div class="h4 fw-extrabold text-primary mb-0">{{ '%.1f'|format(result.percentage) }}%</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3"><div class="small text-muted">Correct</div><div class="h4 fw-extrabold text-success mb-0">{{ result.correct_answers }}</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 bg-light rounded-3"><div class="small text-muted">Incorrect</div><div class="h4 fw-extrabold text-danger mb-0">{{ result.incorrect_answers }}</div></div></div>
+        </div>
+
+        <div class="mt-4">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">Score Progress (Pass: {{ result.passing_percentage|int }}%)</span>
+            <span class="fw-bold">{{ '%.1f'|format(result.percentage) }}%</span>
+          </div>
+          <div class="progress" style="height: 12px; border-radius: 999px;">
+            <div class="progress-bar {{ 'bg-success' if result.percentage >= result.passing_percentage else 'bg-danger' }}" style="width: {{ result.percentage }}%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Answer Breakdown</h6></div>
+      <div class="ui-card-body d-flex align-items-center justify-content-center">
+        <div style="max-width: 240px; width: 100%;"><canvas id="resultDoughnut"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Proctoring Integrity Summary -->
+<div class="ui-card">
+  <div class="ui-card-header">
+    <h6 class="fw-bold mb-0"><i class="bi bi-shield-check text-primary me-2"></i>Proctoring Integrity Log</h6>
+    <span class="badge-status {{ 'badge-normal' if result.violation_count == 0 else 'badge-warning' }}">{{ result.violation_count }} Violation(s)</span>
+  </div>
+  <div class="ui-card-body p-0">
+    {% if violations %}
+      <div class="table-responsive">
+        <table class="table table-modern mb-0">
+          <thead><tr><th>Time</th><th>Event</th><th>Severity</th><th>Voice Alert</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for v in violations %}
+            <tr>
+              <td class="small text-muted">{{ v.occurred_at|fmt_dt }}</td>
+              <td class="fw-semibold">{{ v.violation_type|pretty_label }}</td>
+              <td><span class="badge-status badge-{{ v.severity }}">{{ v.severity|title }}</span></td>
+              <td>{{ 'Played' if v.voice_alert_played else 'Logged' }}</td>
+              <td class="small text-secondary">{{ v.description }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-4 text-center text-success small"><i class="bi bi-patch-check-fill fs-3 d-block mb-1"></i>Clean examination session — zero integrity violations detected!</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  new Chart(document.getElementById('resultDoughnut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Correct', 'Incorrect', 'Unanswered'],
+      datasets: [{
+        data: [{{ result.correct_answers }}, {{ result.incorrect_answers }}, {{ result.unanswered_questions }}],
+        backgroundColor: ['#10b981', '#ef4444', '#cbd5e1'],
+        borderWidth: 0
+      }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Student Registration — ProctorAI{% endblock %}
+{% block body %}
+<div class="auth-wrapper">
+  <div class="auth-card row g-0">
+    <div class="col-lg-5 auth-side d-none d-lg-flex">
+      <div>
+        <a href="{{ url_for('auth.index') }}" class="brand-mark text-white mb-4">
+          <span class="brand-icon"><i class="bi bi-shield-check"></i></span>
+          <span>ProctorAI</span>
+        </a>
+        <h3 class="fw-extrabold mb-3 mt-3">Register for AI-Secured Exams</h3>
+        <p class="text-white-50 small mb-4">Complete your profile to receive a unique Student ID. Right after registration, you will capture your biometric face template for exam verification.</p>
+        <div class="d-flex flex-column gap-3 small">
+          <div class="d-flex gap-2 align-items-start"><i class="bi bi-check-circle-fill text-info mt-1"></i><span>Auto-generated unique Student ID</span></div>
+          <div class="d-flex gap-2 align-items-start"><i class="bi bi-check-circle-fill text-info mt-1"></i><span>Encrypted password hashing (scrypt)</span></div>
+          <div class="d-flex gap-2 align-items-start"><i class="bi bi-check-circle-fill text-info mt-1"></i><span>Private face storage protected by RBAC</span></div>
+        </div>
+      </div>
+      <div class="small text-white-50">Step 1 of 2: Account Details → Face Registration</div>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h3 class="fw-extrabold mb-1">Create Account</h3>
+          <p class="text-muted small mb-0">Student registration portal</p>
+        </div>
+        <a href="{{ url_for('auth.index') }}" class="btn btn-soft btn-sm"><i class="bi bi-house me-1"></i>Home</a>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.register') }}" id="registerForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Full Name *</label>
+            <input type="text" name="full_name" class="form-control" value="{{ form.get('full_name', '') }}" placeholder="Enter your full name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email Address *</label>
+            <input type="email" name="email" class="form-control" value="{{ form.get('email', '') }}" placeholder="student@college.edu" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Phone Number *</label>
+            <input type="tel" name="phone" class="form-control" value="{{ form.get('phone', '') }}" placeholder="+91 9876543210" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Department</label>
+            <input type="text" name="department" class="form-control" value="{{ form.get('department', 'Computer Science & Engineering') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Semester</label>
+            <input type="text" name="semester" class="form-control" value="{{ form.get('semester', '8th Semester') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Password *</label>
+            <div class="input-group">
+              <input type="password" id="regPassword" name="password" class="form-control" placeholder="Min 8 chars, A-Z, a-z, 0-9" required>
+              <button type="button" class="btn btn-outline-secondary" data-toggle-password="regPassword"><i class="bi bi-eye"></i></button>
+            </div>
+            <div class="pw-strength-bar"><div class="pw-strength-fill" id="pwStrengthFill"></div></div>
+            <div id="pwStrengthLabel" class="small text-muted mt-1">Use uppercase, lowercase & numbers</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Confirm Password *</label>
+            <div class="input-group">
+              <input type="password" id="confirmPassword" name="confirm_password" class="form-control" placeholder="Re-enter password" required>
+              <button type="button" class="btn btn-outline-secondary" data-toggle-password="confirmPassword"><i class="bi bi-eye"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-brand w-100 py-2 mt-4 mb-3">
+          Create Account & Continue to Face Registration <i class="bi bi-arrow-right ms-1"></i>
+        </button>
+
+        <div class="text-center small text-secondary">
+          Already registered? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in here</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

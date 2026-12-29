@@ -1,0 +1,121 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Violation Reports{% endblock %}
+{% block page_subtitle %}Review suspicious activity logs, evidence snapshots, and voice warning delivery{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-4">
+  <div class="ui-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Search</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Student name, ID, exam...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Violation Type</label>
+        <select name="type" class="form-select">
+          <option value="">All Types</option>
+          {% for t in ['looking_away','mobile_phone','multiple_persons','face_missing','face_mismatch','tab_switch','window_focus_loss','keyboard_restriction'] %}
+            <option value="{{ t }}" {{ 'selected' if v_type == t }}>{{ t|pretty_label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Severity</label>
+        <select name="severity" class="form-select">
+          <option value="">All</option>
+          {% for s in ['normal','warning','repeated','critical'] %}<option value="{{ s }}" {{ 'selected' if severity == s }}>{{ s|title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Review</label>
+        <select name="review" class="form-select">
+          <option value="">All</option>
+          {% for r in ['pending','dismissed','confirmed_warning','flagged','terminated'] %}<option value="{{ r }}" {{ 'selected' if review == r }}>{{ r|pretty_label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-brand flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.violations') }}" class="btn btn-soft">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead><tr><th>Student</th><th>Examination</th><th>Violation</th><th>Severity</th><th>Voice Alert</th><th>Evidence</th><th>Review</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for v in violations %}
+          <tr>
+            <td><div class="fw-semibold">{{ v.student_name }}</div><div class="font-mono small text-muted">{{ v.student_code }}</div></td>
+            <td class="small"><div>{{ v.exam_title }}</div><div class="text-muted">{{ v.occurred_at|fmt_dt }}</div></td>
+            <td><div class="fw-semibold">{{ v.violation_type|pretty_label }}</div><div class="small text-secondary">{{ v.description }}</div></td>
+            <td><span class="badge-status badge-{{ v.severity }}">{{ v.severity|title }}</span></td>
+            <td>
+              {% if v.voice_alert_played %}
+                <span class="badge-status badge-normal"><i class="bi bi-volume-up-fill"></i> Played</span>
+              {% else %}
+                <span class="badge-status badge-neutral">Not confirmed</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if v.evidence_filename %}
+                <button type="button" class="btn btn-soft btn-sm" data-bs-toggle="modal" data-bs-target="#evModal{{ v.id }}">
+                  <i class="bi bi-image"></i> View
+                </button>
+                <div class="modal fade" id="evModal{{ v.id }}" tabindex="-1">
+                  <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow">
+                      <div class="modal-header"><h6 class="modal-title fw-bold">Violation Snapshot #{{ v.id }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                      <div class="modal-body text-center">
+                        <img src="{{ url_for('admin.serve_evidence', violation_id=v.id) }}" class="img-fluid rounded-3 mb-2" alt="Evidence frame">
+                        <div class="small text-secondary">{{ v.description }}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% else %}
+                <span class="small text-muted">—</span>
+              {% endif %}
+            </td>
+            <td><span class="badge-status {{ 'badge-warning' if v.review_status == 'pending' else ('badge-normal' if v.review_status == 'dismissed' else 'badge-critical') }}">{{ v.review_status|pretty_label }}</span></td>
+            <td>
+              <button type="button" class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#revModal{{ v.id }}">Review</button>
+              <div class="modal fade" id="revModal{{ v.id }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                  <form method="post" action="{{ url_for('admin.review_violation', violation_id=v.id) }}" class="modal-content border-0 shadow">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="modal-header"><h6 class="modal-title fw-bold">Review Violation #{{ v.id }}</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                      <div class="small text-muted mb-3">{{ v.student_name }} • {{ v.violation_type|pretty_label }}</div>
+                      <div class="mb-3">
+                        <label class="form-label small fw-semibold">Decision</label>
+                        <select name="review_status" class="form-select">
+                          <option value="dismissed" {{ 'selected' if v.review_status == 'dismissed' }}>Dismiss (False Positive)</option>
+                          <option value="confirmed_warning" {{ 'selected' if v.review_status == 'confirmed_warning' }}>Confirm Warning</option>
+                          <option value="flagged" {{ 'selected' if v.review_status == 'flagged' }}>Keep Flagged</option>
+                          <option value="terminated" {{ 'selected' if v.review_status == 'terminated' }}>Terminate / Disqualify Attempt</option>
+                        </select>
+                      </div>
+                      <div class="mb-0">
+                        <label class="form-label small fw-semibold">Administrator Notes</label>
+                        <textarea name="review_notes" class="form-control" rows="3" placeholder="Explain review decision...">{{ v.review_notes or '' }}</textarea>
+                      </div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-brand">Save Decision</button></div>
+                  </form>
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No violations matched your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

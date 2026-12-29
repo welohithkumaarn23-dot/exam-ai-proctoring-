@@ -1,0 +1,72 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}My Profile{% endblock %}
+{% block page_subtitle %}Manage your personal information and biometric registration{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="ui-card text-center p-4">
+      {% if face_reg %}
+        <img src="{{ url_for('student.serve_face_image', user_id=current_user.id) }}" alt="Registered Face"
+             class="rounded-circle object-fit-cover border border-3 border-primary-subtle mx-auto mb-3" style="width: 112px; height: 112px;">
+      {% else %}
+        <div class="avatar-circle mx-auto mb-3" style="width: 100px; height: 100px; font-size: 2.2rem;">{{ current_user.full_name[:1]|upper }}</div>
+      {% endif %}
+      <h5 class="fw-bold mb-1">{{ current_user.full_name }}</h5>
+      <div class="font-mono small text-primary mb-2">{{ current_user.student_code }}</div>
+      <div class="small text-muted mb-3">{{ current_user.email }}</div>
+      {% if face_reg %}
+        <span class="badge-status badge-normal mb-3"><i class="bi bi-check-circle-fill"></i> Face ID Registered</span>
+        <div class="small text-muted mb-3">Confidence: {{ '%.1f%%'|format((face_reg.detection_confidence or 0)*100) }}</div>
+      {% else %}
+        <span class="badge-status badge-warning mb-3"><i class="bi bi-exclamation-circle-fill"></i> Face Not Registered</span>
+      {% endif %}
+      <a href="{{ url_for('student.face_register') }}" class="btn btn-brand w-100 btn-sm">
+        <i class="bi bi-camera me-1"></i> {{ 'Update Face Registration' if face_reg else 'Register Face Now' }}
+      </a>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Profile Information</h6></div>
+      <div class="ui-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Full Name</label>
+              <input type="text" name="full_name" class="form-control" value="{{ current_user.full_name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Phone Number</label>
+              <input type="tel" name="phone" class="form-control" value="{{ current_user.phone or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Student ID (Immutable)</label>
+              <input type="text" class="form-control bg-light font-mono" value="{{ current_user.student_code }}" readonly>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email Address (Immutable)</label>
+              <input type="email" class="form-control bg-light" value="{{ current_user.email }}" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Department</label>
+              <input type="text" name="department" class="form-control" value="{{ current_user.department or '' }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Semester</label>
+              <input type="text" name="semester" class="form-control" value="{{ current_user.semester or '' }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Institution</label>
+              <input type="text" name="institution" class="form-control" value="{{ current_user.institution or '' }}">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-brand mt-4 px-4">Save Changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

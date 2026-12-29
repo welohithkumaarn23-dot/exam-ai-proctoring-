@@ -1,0 +1,52 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}My Examinations{% endblock %}
+{% block page_subtitle %}Track all your started, ongoing, flagged, and completed attempts{% endblock %}
+
+{% block content %}
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead>
+          <tr>
+            <th>Examination</th>
+            <th>Subject</th>
+            <th>Started</th>
+            <th>Violations</th>
+            <th>Score</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attempts %}
+          <tr>
+            <td class="fw-semibold">{{ a.exam_title }}</td>
+            <td><span class="badge-status badge-info">{{ a.subject_code }}</span></td>
+            <td class="small text-muted">{{ a.started_at|fmt_dt }}</td>
+            <td>
+              <span class="badge-status {{ 'badge-normal' if a.violation_count == 0 else ('badge-warning' if a.violation_count == 1 else ('badge-repeated' if a.violation_count == 2 else 'badge-critical')) }}">
+                {{ a.violation_count }}
+              </span>
+            </td>
+            <td class="fw-semibold">{{ ('%.1f%%'|format(a.percentage)) if a.percentage is not none else '—' }}</td>
+            <td><span class="badge-status {{ 'badge-normal' if a.status in ('submitted','auto_submitted') else ('badge-critical' if a.status in ('flagged_for_review','terminated') else 'badge-info') }}">{{ a.status|pretty_label }}</span></td>
+            <td>
+              {% if a.status in ('in_progress', 'flagged_for_review') %}
+                <a href="{{ url_for('student.exam_take', attempt_id=a.id) }}" class="btn btn-warning btn-sm">Resume</a>
+              {% elif a.status == 'verified' %}
+                <a href="{{ url_for('student.exam_verify', exam_id=a.examination_id) }}" class="btn btn-brand btn-sm">Start</a>
+              {% else %}
+                <a href="{{ url_for('student.result_detail', attempt_id=a.id) }}" class="btn btn-soft btn-sm">View Result</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center py-5 text-muted">You have not started any examinations yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

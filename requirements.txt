@@ -1,0 +1,17 @@
+Flask==3.0.3
+Flask-Login==0.6.3
+Flask-WTF==1.2.1
+Flask-SocketIO>=5.3.6
+simple-websocket>=1.0.0
+WTForms==3.3.2
+email-validator>=2.2.0
+PyMySQL==1.1.1
+Werkzeug>=3.1.0
+python-dotenv>=1.0.1
+numpy>=2.0.0
+opencv-contrib-python>=4.10.0
+onnxruntime>=1.20.0
+Pillow>=11.0.0
+edge-tts>=6.1.12
+requests>=2.32.0
+pytest>=8.0.0

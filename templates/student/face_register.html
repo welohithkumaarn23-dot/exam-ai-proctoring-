@@ -1,0 +1,252 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Face Registration{% endblock %}
+{% block page_subtitle %}Capture your biometric face profile for identity verification before examinations{% endblock %}
+
+{% block content %}
+{% if not ai_status.face_detector_ready or not ai_status.face_recognizer_ready %}
+<div class="alert alert-danger d-flex align-items-center gap-2">
+  <i class="bi bi-exclamation-octagon-fill fs-5"></i>
+  <div><strong>AI Models Unavailable:</strong> {{ ai_status.errors }} — Face registration cannot run until models are present.</div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="ui-card">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-camera-video text-primary me-2"></i>Live Camera Feed</h6>
+        <span class="badge-status badge-info" id="camStatusBadge"><span class="pulse-dot warn"></span> Initializing...</span>
+      </div>
+      <div class="ui-card-body">
+        <div class="camera-stage state-normal mb-3" id="regCameraStage">
+          <video id="regVideo" autoplay playsinline muted></video>
+          <canvas id="regOverlay"></canvas>
+          <img id="regPreview" class="d-none position-absolute top-0 start-0 w-100 h-100 object-fit-cover" alt="Captured preview" style="z-index: 6;">
+          <div class="face-guide-oval" id="regGuide"></div>
+          <div class="camera-hud-top">
+            <span class="hud-pill" id="hudFaceCount"><i class="bi bi-person"></i> Detecting...</span>
+            <span class="hud-pill" id="hudGuidance">Center your face inside the oval</span>
+          </div>
+        </div>
+
+        <canvas id="captureCanvas" class="d-none"></canvas>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-brand flex-grow-1" id="btnCapture" disabled>
+            <i class="bi bi-camera-fill me-1"></i> Capture Face Image
+          </button>
+          <button type="button" class="btn btn-soft d-none" id="btnRetake">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> Retake
+          </button>
+          <button type="button" class="btn btn-success d-none flex-grow-1 fw-semibold" id="btnSaveFace">
+            <i class="bi bi-cloud-check-fill me-1"></i> Save Biometric Profile
+          </button>
+        </div>
+        <div id="regFeedback" class="small mt-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-shield-check text-success me-2"></i>Registration Status</h6></div>
+      <div class="ui-card-body">
+        {% if face_reg %}
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <img src="{{ url_for('student.serve_face_image', user_id=current_user.id) }}" alt="Current registered face"
+                 class="rounded-3 object-fit-cover border" style="width: 78px; height: 78px;">
+            <div>
+              <span class="badge-status badge-normal mb-1"><i class="bi bi-check-circle-fill"></i> Active Face Profile</span>
+              <div class="small text-muted">Registered: {{ face_reg.registered_at|fmt_dt }}</div>
+              <div class="small text-muted">Detection Score: {{ '%.1f%%'|format((face_reg.detection_confidence or 0)*100) }}</div>
+            </div>
+          </div>
+          <a href="{{ url_for('student.exams') }}" class="btn btn-brand w-100 btn-sm">Proceed to Available Exams</a>
+        {% else %}
+          <div class="alert alert-warning small mb-0">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            You have not registered your face yet. You must complete this step before starting any examination.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-lightbulb text-warning me-2"></i>Photo Guidelines</h6></div>
+      <div class="ui-card-body small text-secondary d-flex flex-column gap-2">
+        <div><i class="bi bi-check-circle text-success me-2"></i>Face the camera directly with a neutral expression.</div>
+        <div><i class="bi bi-check-circle text-success me-2"></i>Ensure even front lighting (avoid harsh backlighting).</div>
+        <div><i class="bi bi-check-circle text-success me-2"></i>Make sure only <strong>one person</strong> is visible in the frame.</div>
+        <div><i class="bi bi-check-circle text-success me-2"></i>Remove sunglasses, masks, or hats obscuring your face.</div>
+        <div class="mt-2 p-2 bg-light rounded-3 text-muted">
+          <i class="bi bi-lock-fill text-primary me-1"></i>Your image and 128-D SFace embedding are stored in private server storage outside public web folders.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const video = document.getElementById('regVideo');
+  const overlay = document.getElementById('regOverlay');
+  const ctx = overlay.getContext('2d');
+  const captureCanvas = document.getElementById('captureCanvas');
+  const preview = document.getElementById('regPreview');
+  const guide = document.getElementById('regGuide');
+  const stage = document.getElementById('regCameraStage');
+  const badge = document.getElementById('camStatusBadge');
+  const hudFace = document.getElementById('hudFaceCount');
+  const hudGuide = document.getElementById('hudGuidance');
+  const btnCapture = document.getElementById('btnCapture');
+  const btnRetake = document.getElementById('btnRetake');
+  const btnSave = document.getElementById('btnSaveFace');
+  const feedback = document.getElementById('regFeedback');
+
+  let stream = null;
+  let capturedDataUrl = null;
+  let previewTimer = null;
+  let busy = false;
+
+  async function initCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      badge.className = 'badge-status badge-critical';
+      badge.textContent = 'Camera Unsupported';
+      feedback.innerHTML = '<div class="alert alert-danger py-2 mb-0">Webcam access is not supported by this browser. Use Chrome, Edge, or Firefox on localhost/HTTPS.</div>';
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      badge.className = 'badge-status badge-normal';
+      badge.innerHTML = '<span class="pulse-dot"></span> Camera Active';
+      btnCapture.disabled = false;
+      previewTimer = setInterval(detectPreview, 900);
+    } catch (err) {
+      badge.className = 'badge-status badge-critical';
+      badge.textContent = 'Permission Denied';
+      feedback.innerHTML = `<div class="alert alert-danger py-2 mb-0">Could not access webcam: ${ProctorUI.escapeHtml(err.message)}. Allow camera permission and reload.</div>`;
+    }
+  }
+
+  function grabFrame(quality = 0.85) {
+    captureCanvas.width = video.videoWidth || 640;
+    captureCanvas.height = video.videoHeight || 480;
+    const cctx = captureCanvas.getContext('2d');
+    cctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+    return captureCanvas.toDataURL('image/jpeg', quality);
+  }
+
+  async function detectPreview() {
+    if (capturedDataUrl || busy || !video.videoWidth) return;
+    busy = true;
+    try {
+      const frame = grabFrame(0.65);
+      const res = await ProctorUI.apiFetch('/api/face/detect-preview', {
+        method: 'POST',
+        body: JSON.stringify({ image: frame }),
+      });
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+      if (!res.ok || !res.data.ok) {
+        hudGuide.textContent = res.data.error || 'Detector unavailable';
+        stage.className = 'camera-stage state-warning mb-3';
+        return;
+      }
+
+      const faces = res.data.faces || [];
+      hudFace.innerHTML = `<i class="bi bi-person"></i> ${faces.length} Face${faces.length === 1 ? '' : 's'}`;
+
+      faces.forEach((f) => {
+        const [x, y, w, h] = f.bbox;
+        ctx.strokeStyle = faces.length === 1 ? '#10b981' : '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, w, h);
+        (f.landmarks || []).forEach(([lx, ly]) => {
+          ctx.fillStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(lx, ly, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      if (faces.length === 0) {
+        hudGuide.textContent = 'No face detected';
+        stage.className = 'camera-stage state-warning mb-3';
+      } else if (faces.length > 1) {
+        hudGuide.textContent = 'Multiple faces — only one allowed';
+        stage.className = 'camera-stage state-critical mb-3';
+      } else {
+        const pose = res.data.head_pose;
+        if (pose && (Math.abs(pose.yaw) > 22 || Math.abs(pose.pitch) > 20)) {
+          hudGuide.textContent = `Look straight (yaw ${pose.yaw}°)`;
+          stage.className = 'camera-stage state-warning mb-3';
+        } else {
+          hudGuide.textContent = 'Position looks great — ready to capture!';
+          stage.className = 'camera-stage state-normal mb-3';
+        }
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  btnCapture.addEventListener('click', () => {
+    if (!video.videoWidth) return;
+    capturedDataUrl = grabFrame(0.92);
+    preview.src = capturedDataUrl;
+    preview.classList.remove('d-none');
+    guide.classList.add('d-none');
+    btnCapture.classList.add('d-none');
+    btnRetake.classList.remove('d-none');
+    btnSave.classList.remove('d-none');
+    feedback.innerHTML = '<div class="alert alert-info py-2 mb-0">Review your captured photo. Click <strong>Save Biometric Profile</strong> if it is clear and centered.</div>';
+  });
+
+  btnRetake.addEventListener('click', () => {
+    capturedDataUrl = null;
+    preview.classList.add('d-none');
+    guide.classList.remove('d-none');
+    btnCapture.classList.remove('d-none');
+    btnRetake.classList.add('d-none');
+    btnSave.classList.add('d-none');
+    feedback.innerHTML = '';
+  });
+
+  btnSave.addEventListener('click', async () => {
+    if (!capturedDataUrl) return;
+    btnSave.disabled = true;
+    btnSave.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Extracting SFace Embedding...';
+    const res = await ProctorUI.apiFetch('/api/face/register', {
+      method: 'POST',
+      body: JSON.stringify({ image: capturedDataUrl }),
+    });
+    btnSave.disabled = false;
+    btnSave.innerHTML = '<i class="bi bi-cloud-check-fill me-1"></i> Save Biometric Profile';
+
+    if (res.ok && res.data.ok) {
+      ProctorUI.showToast('Face Registered', res.data.message, 'success');
+      feedback.innerHTML = `<div class="alert alert-success py-2 mb-0"><i class="bi bi-check-circle-fill me-1"></i>${ProctorUI.escapeHtml(res.data.message)} Redirecting to dashboard...</div>`;
+      if (previewTimer) clearInterval(previewTimer);
+      setTimeout(() => { window.location.href = "{{ url_for('student.dashboard') }}"; }, 1400);
+    } else {
+      const msg = (res.data && (res.data.message || res.data.error)) || 'Face registration failed.';
+      ProctorUI.showToast('Capture Rejected', msg, 'warning');
+      feedback.innerHTML = `<div class="alert alert-danger py-2 mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>${ProctorUI.escapeHtml(msg)} Please retake clearly.</div>`;
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (previewTimer) clearInterval(previewTimer);
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+  });
+
+  initCamera();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Student Profile: {{ student.full_name }}{% endblock %}
+{% block page_subtitle %}{{ student.student_code }} • {{ student.email }}{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.students') }}" class="btn btn-soft btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to Students</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="ui-card p-4 text-center">
+      {% if student.face_registered_at %}
+        <img src="{{ url_for('student.serve_face_image', user_id=student.id) }}" alt="Student face"
+             class="rounded-circle object-fit-cover border mx-auto mb-3" style="width: 110px; height: 110px;">
+      {% else %}
+        <div class="avatar-circle mx-auto mb-3" style="width: 96px; height: 96px; font-size: 2rem;">{{ student.full_name[:1]|upper }}</div>
+      {% endif %}
+      <h5 class="fw-bold mb-0">{{ student.full_name }}</h5>
+      <div class="font-mono small text-primary mb-2">{{ student.student_code }}</div>
+      <span class="badge-status {{ 'badge-normal' if student.is_active else 'badge-neutral' }} mb-3">{{ 'Active Account' if student.is_active else 'Deactivated' }}</span>
+      <div class="text-start small border-top pt-3 d-flex flex-column gap-2">
+        <div><strong>Email:</strong> {{ student.email }}</div>
+        <div><strong>Phone:</strong> {{ student.phone or '—' }}</div>
+        <div><strong>Department:</strong> {{ student.department or '—' }}</div>
+        <div><strong>Semester:</strong> {{ student.semester or '—' }}</div>
+        <div><strong>Last Login:</strong> {{ student.last_login_at|fmt_dt }}</div>
+      </div>
+      <form method="post" action="{{ url_for('admin.toggle_student', user_id=student.id) }}" class="mt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm w-100 {{ 'btn-outline-danger' if student.is_active else 'btn-outline-success' }}">
+          {{ 'Deactivate Student Account' if student.is_active else 'Activate Student Account' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Examination Attempts ({{ attempts|length }})</h6></div>
+      <div class="ui-card-body p-0">
+        <table class="table table-modern mb-0">
+          <thead><tr><th>Examination</th><th>Score</th><th>Violations</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for a in attempts %}
+            <tr>
+              <td class="fw-semibold">{{ a.exam_title }}</td>
+              <td>{{ ('%.1f%%'|format(a.percentage)) if a.percentage is not none else '—' }}</td>
+              <td>{{ a.violation_count }}</td>
+              <td><span class="badge-status badge-info">{{ a.status|pretty_label }}</span></td>
+              <td class="small text-muted">{{ a.created_at|fmt_dt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No attempts yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Violation History ({{ violations|length }})</h6></div>
+      <div class="ui-card-body p-0">
+        <table class="table table-modern mb-0">
+          <thead><tr><th>Event</th><th>Examination</th><th>Severity</th><th>Voice</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for v in violations %}
+            <tr>
+              <td class="fw-semibold">{{ v.violation_type|pretty_label }}</td>
+              <td class="small">{{ v.exam_title }}</td>
+              <td><span class="badge-status badge-{{ v.severity }}">{{ v.severity|title }}</span></td>
+              <td>{{ 'Yes' if v.voice_alert_played else 'No' }}</td>
+              <td class="small text-muted">{{ v.occurred_at|fmt_dt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center py-4 text-success">Zero violations recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

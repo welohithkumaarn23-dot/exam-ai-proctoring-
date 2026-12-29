@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Sign In — ProctorAI{% endblock %}
+{% block body %}
+<div class="auth-wrapper">
+  <div class="auth-card row g-0">
+    <div class="col-lg-5 auth-side d-none d-lg-flex">
+      <div>
+        <a href="{{ url_for('auth.index') }}" class="brand-mark text-white mb-4">
+          <span class="brand-icon"><i class="bi bi-shield-check"></i></span>
+          <span>ProctorAI</span>
+        </a>
+        <h3 class="fw-extrabold mb-3 mt-3">Welcome Back to Secure Testing</h3>
+        <p class="text-white-50 small">Sign in with your Email Address or auto-generated Student ID to access AI-monitored examinations or the administrator control panel.</p>
+      </div>
+      <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);">
+        <div class="small fw-semibold text-info mb-1"><i class="bi bi-info-circle me-1"></i>Starter Accounts</div>
+        <div class="small text-white-50">Admin: <span class="text-white font-mono">admin@proctorai.edu</span></div>
+        <div class="small text-white-50">Student: <span class="text-white font-mono">student@proctorai.edu</span></div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h3 class="fw-extrabold mb-1">Sign In</h3>
+          <p class="text-muted small mb-0">Access your ProctorAI account</p>
+        </div>
+        <a href="{{ url_for('auth.index') }}" class="btn btn-soft btn-sm"><i class="bi bi-house me-1"></i>Home</a>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email Address or Student ID</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+            <input type="text" name="identifier" class="form-control" value="{{ identifier }}" placeholder="e.g. you@college.edu or STU-2026-1001" required autofocus>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Password</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+            <input type="password" id="loginPassword" name="password" class="form-control" placeholder="Enter your password" required>
+            <button type="button" class="btn btn-outline-secondary" data-toggle-password="loginPassword" aria-label="Show password">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 small">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="remember" id="rememberMe">
+            <label class="form-check-label text-secondary" for="rememberMe">Remember me</label>
+          </div>
+          <a href="{{ url_for('auth.forgot_password') }}" class="text-decoration-none fw-semibold">Forgot password?</a>
+        </div>
+
+        <!-- Optional Face ID Login Verification -->
+        <div class="border rounded-3 p-3 bg-light mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="toggleFaceLogin">
+              <label class="form-check-label small fw-semibold" for="toggleFaceLogin">
+                <i class="bi bi-person-bounding-box text-primary me-1"></i>Verify with Face ID at Login
+              </label>
+            </div>
+            <span class="badge-status badge-neutral" id="faceLoginBadge">Off</span>
+          </div>
+          <div id="faceLoginBox" class="d-none mt-3">
+            <div class="camera-stage state-normal mb-2" style="max-height: 210px;">
+              <video id="loginVideo" autoplay playsinline muted></video>
+            </div>
+            <canvas id="loginCap" class="d-none"></canvas>
+            <div id="faceLoginMsg" class="small text-muted">Position your face in front of the camera, then click Sign In with Face ID.</div>
+          </div>
+        </div>
+
+        <button type="submit" id="btnStandardLogin" class="btn btn-brand w-100 py-2 mb-2">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+        </button>
+        <button type="button" id="btnFaceLoginSubmit" class="btn btn-brand w-100 py-2 mb-3 d-none">
+          <i class="bi bi-person-check-fill me-1"></i> Sign In & Verify Face ID
+        </button>
+
+        <div class="text-center small text-secondary">
+          New student? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create an account</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/voice_alerts.js') }}"></script>
+<script>
+(function() {
+  const toggle = document.getElementById('toggleFaceLogin');
+  const box = document.getElementById('faceLoginBox');
+  const badge = document.getElementById('faceLoginBadge');
+  const video = document.getElementById('loginVideo');
+  const cap = document.getElementById('loginCap');
+  const msg = document.getElementById('faceLoginMsg');
+  const btnStd = document.getElementById('btnStandardLogin');
+  const btnFace = document.getElementById('btnFaceLoginSubmit');
+  let stream = null;
+  const voice = new VoiceAlertService({ volume: 0.9, speed: 1.0 });
+
+  toggle.addEventListener('change', async () => {
+    if (toggle.checked) {
+      box.classList.remove('d-none');
+      btnStd.classList.add('d-none');
+      btnFace.classList.remove('d-none');
+      badge.className = 'badge-status badge-info';
+      badge.textContent = 'Camera Active';
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360, facingMode: 'user' }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+      } catch (err) {
+        badge.className = 'badge-status badge-critical';
+        badge.textContent = 'Camera Blocked';
+        msg.className = 'small text-danger';
+        msg.textContent = `Camera error: ${err.message}`;
+      }
+    } else {
+      box.classList.add('d-none');
+      btnStd.classList.remove('d-none');
+      btnFace.classList.add('d-none');
+      badge.className = 'badge-status badge-neutral';
+      badge.textContent = 'Off';
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    }
+  });
+
+  btnFace.addEventListener('click', async () => {
+    const identifier = document.querySelector('input[name="identifier"]').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const remember = document.getElementById('rememberMe').checked;
+    if (!identifier || !password) {
+      ProctorUI.showToast('Missing Credentials', 'Enter your Email/Student ID and Password.', 'warning');
+      return;
+    }
+    if (!video.videoWidth) {
+      ProctorUI.showToast('Camera Not Ready', 'Allow webcam access before signing in with Face ID.', 'warning');
+      return;
+    }
+    btnFace.disabled = true;
+    btnFace.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Verifying Face ID...';
+    cap.width = video.videoWidth;
+    cap.height = video.videoHeight;
+    cap.getContext('2d').drawImage(video, 0, 0, cap.width, cap.height);
+    const frame = cap.toDataURL('image/jpeg', 0.9);
+
+    const res = await ProctorUI.apiFetch('/api/auth/face-login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password, remember, image: frame }),
+    });
+    btnFace.disabled = false;
+    btnFace.innerHTML = '<i class="bi bi-person-check-fill me-1"></i> Sign In & Verify Face ID';
+
+    if (res.ok && res.data.ok) {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      ProctorUI.showToast('Face ID Verified', 'Login successful! Redirecting...', 'success');
+      window.location.href = res.data.redirect_url;
+    } else {
+      const errMsg = (res.data && res.data.error) || 'Face ID verification failed.';
+      msg.className = 'small text-danger fw-semibold';
+      msg.textContent = errMsg;
+      if (res.data && res.data.voice_file) {
+        voice.playTest(res.data.voice_file);
+      }
+      ProctorUI.showToast('Login Denied', errMsg, 'critical');
+    }
+  });
+})();
+</script>
+{% endblock %}

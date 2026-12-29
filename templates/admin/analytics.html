@@ -1,0 +1,77 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Analytics & Insights{% endblock %}
+{% block page_subtitle %}Performance distributions and AI proctoring telemetry across all examinations{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Average Score by Subject (%)</h6></div>
+      <div class="ui-card-body"><canvas id="chartSubjAvg" height="170"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Violations by Examination</h6></div>
+      <div class="ui-card-body"><canvas id="chartExamFlags" height="170"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Result Outcomes</h6></div>
+      <div class="ui-card-body"><canvas id="chartResultDist" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Violation Severity</h6></div>
+      <div class="ui-card-body"><canvas id="chartSeverity" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ui-card h-100">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0">Violation Categories</h6></div>
+      <div class="ui-card-body"><canvas id="chartTypes" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const subj = {{ subject_perf|tojson }};
+  new Chart(document.getElementById('chartSubjAvg'), {
+    type: 'bar',
+    data: { labels: subj.map(d => d.subject_name), datasets: [{ label: 'Avg %', data: subj.map(d => Number(d.avg_score || 0)), backgroundColor: '#3b82f6', borderRadius: 8 }] },
+    options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+  });
+
+  const exFlags = {{ exam_flags|tojson }};
+  new Chart(document.getElementById('chartExamFlags'), {
+    type: 'bar',
+    data: { labels: exFlags.map(d => d.exam_title.slice(0, 22)), datasets: [{ label: 'Violations', data: exFlags.map(d => d.violations), backgroundColor: '#ef4444', borderRadius: 8 }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+  });
+
+  const rDist = {{ result_dist|tojson }};
+  new Chart(document.getElementById('chartResultDist'), {
+    type: 'doughnut',
+    data: { labels: rDist.length ? rDist.map(d => d.result_status) : ['No data'], datasets: [{ data: rDist.length ? rDist.map(d => d.cnt) : [1], backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#64748b'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+
+  const sDist = {{ severity_dist|tojson }};
+  new Chart(document.getElementById('chartSeverity'), {
+    type: 'doughnut',
+    data: { labels: sDist.length ? sDist.map(d => d.severity) : ['No data'], datasets: [{ data: sDist.length ? sDist.map(d => d.cnt) : [1], backgroundColor: ['#f59e0b', '#f97316', '#ef4444', '#10b981'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+
+  const tDist = {{ type_dist|tojson }};
+  new Chart(document.getElementById('chartTypes'), {
+    type: 'polarArea',
+    data: { labels: tDist.length ? tDist.map(d => d.violation_type.replaceAll('_',' ')) : ['No data'], datasets: [{ data: tDist.length ? tDist.map(d => d.cnt) : [1], backgroundColor: ['#3b82f6','#8b5cf6','#ef4444','#f59e0b','#06b6d4','#10b981','#f97316'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+</script>
+{% endblock %}

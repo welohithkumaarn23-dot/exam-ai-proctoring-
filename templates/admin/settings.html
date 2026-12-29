@@ -1,0 +1,90 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}System Settings & Audit Logs{% endblock %}
+{% block page_subtitle %}Configure AI detection thresholds, voice alert escalation, and administrator security{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-sliders text-primary me-2"></i>AI Proctoring Thresholds</h6></div>
+      <div class="ui-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="ai_settings">
+          <div class="row g-3">
+            {% for key, (default_val, desc) in setting_meta.items() %}
+              {% if key == 'save_violation_evidence' %}
+                <div class="col-12">
+                  <div class="form-check form-switch p-3 bg-light rounded-3">
+                    <input class="form-check-input ms-0 me-2" type="checkbox" name="{{ key }}" id="{{ key }}" {{ 'checked' if settings.get(key) in ('true','1','yes','on') }}>
+                    <label class="form-check-label fw-semibold small" for="{{ key }}">Save Single Evidence Snapshot on Violations</label>
+                    <div class="small text-muted">{{ desc }}</div>
+                  </div>
+                </div>
+              {% else %}
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">{{ key|pretty_label }}</label>
+                  <input type="text" name="{{ key }}" class="form-control" value="{{ settings.get(key, default_val) }}">
+                  <div class="form-text" style="font-size: 0.72rem;">{{ desc }}</div>
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+          <button type="submit" class="btn btn-brand mt-4 px-4">Save AI Configuration</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-lock-fill text-primary me-2"></i>Change Admin Password</h6></div>
+      <div class="ui-card-body">
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <div class="mb-3"><label class="form-label small fw-semibold">Current Password</label><input type="password" name="current_password" class="form-control" required></div>
+          <div class="mb-3"><label class="form-label small fw-semibold">New Password</label><input type="password" name="new_password" class="form-control" required></div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Confirm Password</label><input type="password" name="confirm_password" class="form-control" required></div>
+          <button type="submit" class="btn btn-brand w-100">Update Password</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-cpu text-success me-2"></i>Loaded AI Models</h6></div>
+      <div class="ui-card-body small d-flex flex-column gap-2">
+        {% for name, file in ai_status.models.items() %}
+          <div class="d-flex justify-content-between align-items-center gap-3"><span class="text-uppercase fw-semibold">{{ name }}</span><span class="font-mono text-muted text-end text-break">{{ file }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Audit Logs -->
+<div class="ui-card">
+  <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-journal-text text-primary me-2"></i>Administrator Activity Logs</h6></div>
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead><tr><th>Timestamp</th><th>Admin</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead>
+        <tbody>
+          {% for l in logs %}
+          <tr>
+            <td class="small text-muted">{{ l.created_at|fmt_dt }}</td>
+            <td class="small fw-semibold">{{ l.admin_name or 'System' }}</td>
+            <td><span class="badge-status badge-info font-mono">{{ l.action }}</span></td>
+            <td class="small">{{ l.entity_type or '—' }} {{ '#' ~ l.entity_id if l.entity_id else '' }}</td>
+            <td class="small text-secondary">{{ l.details or '' }}</td>
+            <td class="small font-mono text-muted">{{ l.ip_address or '' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center py-4 text-muted">No admin actions logged yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

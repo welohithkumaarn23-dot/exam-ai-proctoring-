@@ -1,0 +1,139 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Live Examination Monitoring{% endblock %}
+{% block page_subtitle %}Real-time WebSocket monitoring of active candidates and AI voice alert events{% endblock %}
+{% block topbar_actions %}
+  <span class="badge-status badge-normal" id="wsStatus"><span class="pulse-dot"></span> Connecting Live Feed...</span>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="ui-card h-100">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-broadcast text-primary me-2"></i>Ongoing Examinations ({{ attempts|length }})</h6>
+        <button class="btn btn-soft btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+      </div>
+      <div class="ui-card-body">
+        <div class="row g-3" id="ongoingGrid">
+          {% for a in attempts %}
+          <div class="col-md-6" id="attempt-card-{{ a.id }}">
+            <div class="p-3 rounded-3 border h-100 {{ 'border-danger bg-danger-subtle bg-opacity-10' if a.status == 'flagged_for_review' else 'bg-light' }}">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <div class="fw-bold">{{ a.student_name }}</div>
+                  <div class="font-mono text-muted" style="font-size: 0.72rem;">{{ a.student_code }}</div>
+                </div>
+                <span class="badge-status badge-{{ a.warning_level }}" id="att-badge-{{ a.id }}">{{ a.warning_level|title }}</span>
+              </div>
+              <div class="small text-secondary mb-2">{{ a.exam_title }}</div>
+              <div class="d-flex justify-content-between small mb-2">
+                <span class="text-muted">Status: <strong id="att-status-{{ a.id }}">{{ a.status|pretty_label }}</strong></span>
+                <span class="text-danger fw-bold">Alerts: <span id="att-cnt-{{ a.id }}">{{ a.violation_count }}</span></span>
+              </div>
+              <div class="small text-muted text-truncate mb-3" id="att-event-{{ a.id }}"><i class="bi bi-activity me-1"></i>{{ a.last_event or 'Monitoring normal' }}</div>
+              <div class="d-flex gap-1">
+                <button class="btn btn-outline-success btn-sm flex-grow-1" onclick="reviewAttempt({{ a.id }}, 'cleared')">Clear</button>
+                <button class="btn btn-outline-warning btn-sm flex-grow-1" onclick="reviewAttempt({{ a.id }}, 'flagged')">Flag</button>
+                <button class="btn btn-outline-danger btn-sm flex-grow-1" onclick="reviewAttempt({{ a.id }}, 'terminated')">Terminate</button>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="col-12 text-center py-5 text-muted">
+            <i class="bi bi-camera-video-off fs-1 d-block mb-2 opacity-50"></i>
+            No candidates are currently taking an examination.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ui-card h-100">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bell-fill text-danger me-2"></i>Real-Time Violation Stream</h6>
+      </div>
+      <div class="p-2" id="liveViolationStream" style="max-height: 540px; overflow-y: auto;">
+        {% for v in recent_violations %}
+        <div class="p-2 border-bottom small">
+          <div class="d-flex justify-content-between align-items-center">
+            <strong>{{ v.student_name }} <span class="font-mono text-muted fw-normal">({{ v.student_code }})</span></strong>
+            <span class="badge-status badge-{{ v.severity }}">{{ v.severity|title }}</span>
+          </div>
+          <div class="text-danger fw-semibold">{{ v.violation_type|pretty_label }}</div>
+          <div class="text-secondary" style="font-size:0.78rem;">{{ v.description }}</div>
+          <div class="d-flex justify-content-between text-muted mt-1" style="font-size:0.72rem;">
+            <span><i class="bi bi-volume-up me-1"></i>{{ 'Voice alert issued' if v.voice_alert_played else 'Triggered' }}</span>
+            <span>{{ v.occurred_at|fmt_dt }}</span>
+          </div>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted small">Waiting for live events...</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+  async function reviewAttempt(attemptId, decision) {
+    const notes = prompt(`Enter optional admin review note for marking attempt #${attemptId} as '${decision}':`, '');
+    if (notes === null) return;
+    const res = await ProctorUI.apiFetch(`/admin/api/attempts/${attemptId}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, notes }),
+    });
+    if (res.ok && res.data.ok) {
+      ProctorUI.showToast('Decision Saved', `Attempt #${attemptId} marked as ${decision}.`, 'success');
+      const stEl = document.getElementById(`att-status-${attemptId}`);
+      if (stEl) stEl.textContent = res.data.status.replaceAll('_', ' ');
+    } else {
+      ProctorUI.showToast('Error', (res.data && res.data.error) || 'Failed to save review.', 'critical');
+    }
+  }
+
+  const wsBadge = document.getElementById('wsStatus');
+  const socket = io();
+  socket.on('connect', () => {
+    socket.emit('join_admin');
+    wsBadge.className = 'badge-status badge-normal';
+    wsBadge.innerHTML = '<span class="pulse-dot"></span> Live Feed Connected';
+  });
+  socket.on('disconnect', () => {
+    wsBadge.className = 'badge-status badge-warning';
+    wsBadge.innerHTML = '<span class="pulse-dot warn"></span> Reconnecting...';
+  });
+  socket.on('violation_alert', (v) => {
+    ProctorUI.showToast(`ALERT: ${v.violation_type.replaceAll('_',' ')}`, `${v.student_name}: ${v.description}`, v.severity || 'warning', 7500);
+    const cnt = document.getElementById(`att-cnt-${v.attempt_id}`);
+    if (cnt) cnt.textContent = v.violation_count;
+    const evt = document.getElementById(`att-event-${v.attempt_id}`);
+    if (evt) evt.innerHTML = `<i class="bi bi-activity me-1"></i>${ProctorUI.escapeHtml(v.violation_type.replaceAll('_',' '))}`;
+    const b = document.getElementById(`att-badge-${v.attempt_id}`);
+    if (b) { b.className = `badge-status badge-${v.warning_level}`; b.textContent = v.warning_level; }
+    const st = document.getElementById(`att-status-${v.attempt_id}`);
+    if (st) st.textContent = (v.attempt_status || '').replaceAll('_', ' ');
+
+    const stream = document.getElementById('liveViolationStream');
+    if (stream.textContent.includes('Waiting for live')) stream.innerHTML = '';
+    const item = document.createElement('div');
+    item.className = 'p-2 border-bottom small bg-warning-subtle bg-opacity-25';
+    item.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center">
+        <strong>${ProctorUI.escapeHtml(v.student_name)} <span class="font-mono text-muted fw-normal">(${ProctorUI.escapeHtml(v.student_code)})</span></strong>
+        <span class="badge-status badge-${v.severity}">${ProctorUI.escapeHtml(v.severity)}</span>
+      </div>
+      <div class="text-danger fw-semibold">${ProctorUI.escapeHtml(v.violation_type.replaceAll('_',' '))}</div>
+      <div class="text-secondary" style="font-size:0.78rem;">${ProctorUI.escapeHtml(v.description)}</div>
+      <div class="d-flex justify-content-between text-muted mt-1" style="font-size:0.72rem;">
+        <span><i class="bi bi-volume-up me-1"></i>${ProctorUI.escapeHtml(v.voice_file || 'alert')}</span>
+        <span>${ProctorUI.escapeHtml(v.occurred_at)}</span>
+      </div>`;
+    stream.prepend(item);
+  });
+</script>
+{% endblock %}

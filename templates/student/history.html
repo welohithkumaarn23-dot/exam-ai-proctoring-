@@ -1,0 +1,42 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}Examination History{% endblock %}
+{% block page_subtitle %}Past submitted and reviewed examination records{% endblock %}
+
+{% block content %}
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead>
+          <tr>
+            <th>Examination</th>
+            <th>Subject</th>
+            <th>Submitted</th>
+            <th>Marks</th>
+            <th>Percentage</th>
+            <th>Violations</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attempts %}
+          <tr>
+            <td class="fw-semibold">{{ a.exam_title }}</td>
+            <td>{{ a.subject_name }}</td>
+            <td class="small text-muted">{{ a.submitted_at|fmt_dt }}</td>
+            <td>{{ a.marks_obtained if a.marks_obtained is not none else 0 }} / {{ a.total_marks }}</td>
+            <td class="fw-bold">{{ ('%.1f%%'|format(a.percentage)) if a.percentage is not none else '—' }}</td>
+            <td>{{ a.violation_count }}</td>
+            <td><span class="badge-status {{ 'badge-normal' if a.result_status == 'pass' else ('badge-warning' if a.result_status == 'under_review' else 'badge-critical') }}">{{ (a.result_status or a.status)|pretty_label }}</span></td>
+            <td><a href="{{ url_for('student.result_detail', attempt_id=a.id) }}" class="btn btn-soft btn-sm">Report</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No completed examinations in your history yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

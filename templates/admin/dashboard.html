@@ -1,0 +1,185 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Administrator Overview{% endblock %}
+{% block page_subtitle %}Live platform telemetry, examination integrity, and AI engine health{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.live_monitoring') }}" class="btn btn-brand btn-sm"><i class="bi bi-broadcast me-1"></i>Live Monitor</a>
+{% endblock %}
+
+{% block content %}
+<!-- 6 KPI Cards -->
+<div class="row g-3 mb-4">
+  {% set kpis = [
+    ('Total Students', stats.total_students, 'bi-people-fill', '#eff6ff', '#2563eb'),
+    ('Active Students', stats.active_students, 'bi-person-check-fill', '#ecfdf5', '#059669'),
+    ('Total Examinations', stats.total_exams, 'bi-file-earmark-text-fill', '#f5f3ff', '#7c3aed'),
+    ('Ongoing Exams', stats.ongoing_exams, 'bi-broadcast', '#fff7ed', '#ea580c'),
+    ('Completed Exams', stats.completed_exams, 'bi-check2-all', '#f0f9ff', '#0284c7'),
+    ('Total Violations', stats.total_violations, 'bi-shield-exclamation', '#fef2f2', '#dc2626'),
+  ] %}
+  {% for label, val, icon, bg, fg in kpis %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-card">
+      <div class="kpi-icon mb-2" style="background: {{ bg }}; color: {{ fg }}; width: 38px; height: 38px; font-size: 1.05rem;">
+        <i class="bi {{ icon }}"></i>
+      </div>
+      <div class="kpi-value" style="font-size: 1.55rem;" data-count-to="{{ val }}">{{ val }}</div>
+      <div class="kpi-label">{{ label }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="ui-card h-100">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bar-chart-fill text-primary me-2"></i>Average Score by Subject</h6>
+        <a href="{{ url_for('admin.analytics') }}" class="btn btn-soft btn-sm">Full Analytics</a>
+      </div>
+      <div class="ui-card-body">
+        <canvas id="subjectChart" height="125"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="ui-card h-100">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-danger me-2"></i>Violations by Type</h6>
+      </div>
+      <div class="ui-card-body d-flex align-items-center justify-content-center">
+        {% if by_type %}
+          <div style="max-width: 280px; width: 100%;"><canvas id="violTypeChart"></canvas></div>
+        {% else %}
+          <div class="text-center text-muted small py-4"><i class="bi bi-shield-check fs-1 text-success d-block mb-2"></i>No violations logged yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Recent Violations Feed (SocketIO Live) -->
+  <div class="col-lg-8">
+    <div class="ui-card">
+      <div class="ui-card-header">
+        <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Recent Proctoring Violations</h6>
+        <a href="{{ url_for('admin.violations') }}" class="btn btn-soft btn-sm">Review All</a>
+      </div>
+      <div class="ui-card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-modern mb-0" id="recentViolTable">
+            <thead>
+              <tr><th>Student</th><th>Examination</th><th>Violation</th><th>Severity</th><th>Voice</th><th>Time</th></tr>
+            </thead>
+            <tbody>
+              {% for v in recent_violations %}
+              <tr>
+                <td><div class="fw-semibold">{{ v.student_name }}</div><div class="small text-muted font-mono">{{ v.student_code }}</div></td>
+                <td class="small">{{ v.exam_title }}</td>
+                <td class="fw-medium">{{ v.violation_type|pretty_label }}</td>
+                <td><span class="badge-status badge-{{ v.severity }}">{{ v.severity|title }}</span></td>
+                <td>{% if v.voice_alert_played %}<span class="badge-status badge-normal"><i class="bi bi-volume-up"></i> Issued</span>{% else %}<span class="badge-status badge-neutral">Pending</span>{% endif %}</td>
+                <td class="small text-muted">{{ v.occurred_at|fmt_dt }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" class="text-center py-4 text-muted">No violations recorded yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Engine Health & Ongoing Exams -->
+  <div class="col-lg-4">
+    <div class="ui-card mb-4">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-cpu text-primary me-2"></i>AI Engine Diagnostics</h6></div>
+      <div class="ui-card-body small d-flex flex-column gap-2">
+        <div class="d-flex justify-content-between"><span>YuNet Face Detector</span><span class="badge-status {{ 'badge-normal' if ai_status.face_detector_ready else 'badge-critical' }}">{{ 'Active' if ai_status.face_detector_ready else 'Error' }}</span></div>
+        <div class="d-flex justify-content-between"><span>SFace Recognizer (128-D)</span><span class="badge-status {{ 'badge-normal' if ai_status.face_recognizer_ready else 'badge-critical' }}">{{ 'Active' if ai_status.face_recognizer_ready else 'Error' }}</span></div>
+        <div class="d-flex justify-content-between"><span>YOLOv8n Phone Detector</span><span class="badge-status {{ 'badge-normal' if ai_status.object_detector_ready else 'badge-critical' }}">{{ 'Active' if ai_status.object_detector_ready else 'Error' }}</span></div>
+      </div>
+    </div>
+
+    <div class="ui-card">
+      <div class="ui-card-header"><h6 class="fw-bold mb-0"><i class="bi bi-broadcast text-warning me-2"></i>Ongoing Sessions</h6></div>
+      <div class="ui-card-body p-0">
+        {% if ongoing %}
+          <ul class="list-group list-group-flush">
+            {% for a in ongoing %}
+            <li class="list-group-item px-3 py-2 small">
+              <div class="d-flex justify-content-between align-items-center">
+                <strong>{{ a.student_name }}</strong>
+                <span class="badge-status badge-{{ a.warning_level }}">{{ a.violation_count }} alerts</span>
+              </div>
+              <div class="text-muted">{{ a.exam_title }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="p-4 text-center small text-muted">No live exams right now.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+  const subjData = {{ by_subject|tojson }};
+  new Chart(document.getElementById('subjectChart'), {
+    type: 'bar',
+    data: {
+      labels: subjData.map(d => d.subject_name),
+      datasets: [{
+        label: 'Avg Score (%)',
+        data: subjData.map(d => Number(d.avg_score || 0)),
+        backgroundColor: ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b'],
+        borderRadius: 8
+      }]
+    },
+    options: { scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+  });
+
+  const typeData = {{ by_type|tojson }};
+  if (typeData.length) {
+    new Chart(document.getElementById('violTypeChart'), {
+      type: 'doughnut',
+      data: {
+        labels: typeData.map(d => d.violation_type.replaceAll('_', ' ')),
+        datasets: [{
+          data: typeData.map(d => d.cnt),
+          backgroundColor: ['#ef4444', '#f97316', '#f59e0b', '#8b5cf6', '#3b82f6', '#06b6d4', '#64748b'],
+          borderWidth: 0
+        }]
+      },
+      options: { plugins: { legend: { position: 'bottom' } }, cutout: '60%' }
+    });
+  }
+
+  // Real-time SocketIO alerts push
+  try {
+    const socket = io();
+    socket.on('connect', () => socket.emit('join_admin'));
+    socket.on('violation_alert', (v) => {
+      ProctorUI.showToast(`Live Alert: ${v.violation_type.replaceAll('_',' ')}`, `${v.student_name} — ${v.exam_title}`, v.severity || 'warning', 7000);
+      const tbody = document.querySelector('#recentViolTable tbody');
+      if (tbody) {
+        if (tbody.textContent.includes('No violations')) tbody.innerHTML = '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><div class="fw-semibold">${ProctorUI.escapeHtml(v.student_name)}</div><div class="small text-muted font-mono">${ProctorUI.escapeHtml(v.student_code)}</div></td>
+          <td class="small">${ProctorUI.escapeHtml(v.exam_title)}</td>
+          <td class="fw-medium">${ProctorUI.escapeHtml(v.violation_type.replaceAll('_',' '))}</td>
+          <td><span class="badge-status badge-${v.severity}">${ProctorUI.escapeHtml(v.severity)}</span></td>
+          <td><span class="badge-status badge-info">Triggered</span></td>
+          <td class="small text-muted">Just now</td>`;
+        tbody.prepend(tr);
+      }
+    });
+  } catch (e) {}
+</script>
+{% endblock %}

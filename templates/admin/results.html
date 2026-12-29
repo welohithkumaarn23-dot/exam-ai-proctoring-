@@ -1,0 +1,53 @@
+{% extends "admin/admin_base.html" %}
+{% block page_title %}Examination Results{% endblock %}
+{% block page_subtitle %}Search evaluated scores, filter by subject, and export CSV reports{% endblock %}
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.export_results_csv', subject_id=subject_id) }}" class="btn btn-brand btn-sm"><i class="bi bi-download me-1"></i>Export CSV</a>
+{% endblock %}
+
+{% block content %}
+<div class="ui-card mb-4">
+  <div class="ui-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5"><label class="form-label small fw-semibold">Search</label><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Student name, ID, or exam title..."></div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Subject</label>
+        <select name="subject_id" class="form-select">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if subject_id == (s.id|string) }}>{{ s.code }} — {{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-brand flex-grow-1">Filter</button>
+        <a href="{{ url_for('admin.results') }}" class="btn btn-soft">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead><tr><th>Student</th><th>Subject</th><th>Examination</th><th>Marks</th><th>Percentage</th><th>Violations</th><th>Result</th><th>Evaluated</th></tr></thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td><div class="fw-semibold">{{ r.student_name }}</div><div class="font-mono small text-muted">{{ r.student_code }}</div></td>
+            <td><span class="badge-status badge-info">{{ r.subject_code }}</span></td>
+            <td class="small fw-medium">{{ r.exam_title }}</td>
+            <td>{{ r.marks_obtained }} / {{ r.total_marks }}</td>
+            <td class="fw-bold">{{ '%.1f'|format(r.percentage) }}%</td>
+            <td><span class="badge-status {{ 'badge-normal' if r.violation_count == 0 else 'badge-warning' }}">{{ r.violation_count }}</span></td>
+            <td><span class="badge-status {{ 'badge-normal' if r.result_status == 'pass' else ('badge-warning' if r.result_status == 'under_review' else 'badge-critical') }}">{{ r.result_status|pretty_label }}</span></td>
+            <td class="small text-muted">{{ r.evaluated_at|fmt_dt }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No examination results recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

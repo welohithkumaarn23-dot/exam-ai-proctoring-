@@ -1,0 +1,48 @@
+{% extends "student/student_base.html" %}
+{% block page_title %}My Results{% endblock %}
+{% block page_subtitle %}Automatically evaluated MCQ scores and integrity review status{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">Evaluated Exams</div><div class="kpi-value">{{ results|length }}</div></div></div>
+  <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">Exams Passed</div><div class="kpi-value text-success">{{ passed }}</div></div></div>
+  <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">Average Score</div><div class="kpi-value text-primary">{{ avg_pct }}%</div></div></div>
+</div>
+
+<div class="ui-card">
+  <div class="ui-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-modern mb-0">
+        <thead>
+          <tr>
+            <th>Examination</th>
+            <th>Subject</th>
+            <th>Correct / Total</th>
+            <th>Marks</th>
+            <th>Percentage</th>
+            <th>Violations</th>
+            <th>Result</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+          <tr>
+            <td class="fw-semibold">{{ r.exam_title }}</td>
+            <td><span class="badge-status badge-info">{{ r.subject_code }}</span></td>
+            <td>{{ r.correct_answers }} / {{ r.total_questions }}</td>
+            <td class="fw-semibold">{{ r.marks_obtained }} / {{ r.total_marks }}</td>
+            <td class="fw-bold">{{ '%.1f'|format(r.percentage) }}%</td>
+            <td>{{ r.violation_count }}</td>
+            <td><span class="badge-status {{ 'badge-normal' if r.result_status == 'pass' else ('badge-warning' if r.result_status == 'under_review' else 'badge-critical') }}">{{ r.result_status|pretty_label }}</span></td>
+            <td><a href="{{ url_for('student.result_detail', attempt_id=r.attempt_id) }}" class="btn btn-brand btn-sm">Details</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center py-5 text-muted">No results available yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

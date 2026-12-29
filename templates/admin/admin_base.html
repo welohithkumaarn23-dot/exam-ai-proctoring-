@@ -1,0 +1,37 @@
+{% extends "dashboard_base.html" %}
+{% block sidebar_nav %}
+  {% set ep = request.endpoint or '' %}
+  <div class="sidebar-label">Administration</div>
+  <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link {{ 'active' if ep == 'admin.dashboard' }}">
+    <i class="bi bi-speedometer2"></i><span>Overview</span>
+  </a>
+  <a href="{{ url_for('admin.students') }}" class="sidebar-link {{ 'active' if ep in ('admin.students', 'admin.student_detail') }}">
+    <i class="bi bi-people-fill"></i><span>Student Management</span>
+  </a>
+  <a href="{{ url_for('admin.subjects') }}" class="sidebar-link {{ 'active' if ep == 'admin.subjects' }}">
+    <i class="bi bi-book-fill"></i><span>Subject Management</span>
+  </a>
+  <a href="{{ url_for('admin.exams') }}" class="sidebar-link {{ 'active' if ep == 'admin.exams' }}">
+    <i class="bi bi-file-earmark-check-fill"></i><span>Examination Management</span>
+  </a>
+  <a href="{{ url_for('admin.questions') }}" class="sidebar-link {{ 'active' if ep == 'admin.questions' }}">
+    <i class="bi bi-patch-question-fill"></i><span>Question Management</span>
+  </a>
+
+  <div class="sidebar-label mt-3">AI Proctoring</div>
+  <a href="{{ url_for('admin.live_monitoring') }}" class="sidebar-link {{ 'active' if ep == 'admin.live_monitoring' }}">
+    <i class="bi bi-broadcast"></i><span>Live Monitoring</span>
+  </a>
+  <a href="{{ url_for('admin.violations') }}" class="sidebar-link {{ 'active' if ep == 'admin.violations' }}">
+    <i class="bi bi-shield-exclamation"></i><span>Violation Reports</span>
+  </a>
+  <a href="{{ url_for('admin.results') }}" class="sidebar-link {{ 'active' if ep == 'admin.results' }}">
+    <i class="bi bi-award-fill"></i><span>Results</span>
+  </a>
+  <a href="{{ url_for('admin.analytics') }}" class="sidebar-link {{ 'active' if ep == 'admin.analytics' }}">
+    <i class="bi bi-graph-up-arrow"></i><span>Analytics</span>
+  </a>
+  <a href="{{ url_for('admin.settings') }}" class="sidebar-link {{ 'active' if ep == 'admin.settings' }}">
+    <i class="bi bi-gear-fill"></i><span>Settings</span>
+  </a>
+{% endblock %}

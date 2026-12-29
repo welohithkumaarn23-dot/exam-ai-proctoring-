@@ -1,0 +1,598 @@
+{% extends "base.html" %}
+{% block title %}Live Exam: {{ attempt.exam_title }} | ProctorAI{% endblock %}
+{% block body %}
+<div class="exam-shell" id="examShell">
+  <!-- Distraction-free Top Bar -->
+  <header class="exam-topbar">
+    <div class="d-flex align-items-center gap-3 overflow-hidden">
+      <span class="brand-icon" style="width: 32px; height: 32px; font-size: 0.95rem;"><i class="bi bi-shield-check"></i></span>
+      <div class="text-truncate">
+        <div class="fw-bold small text-white text-truncate">{{ attempt.exam_title }}</div>
+        <div style="font-size: 0.72rem; color: #94a3b8;">{{ attempt.subject_code }} • {{ current_user.full_name }} ({{ current_user.student_code }})</div>
+      </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+      <span class="badge-status badge-normal d-none d-md-inline-flex" id="topSecurityBadge">
+        <span class="pulse-dot" id="topPulseDot"></span>
+        <span id="topSecurityText">Monitoring Normal</span>
+      </span>
+      <div class="timer-box" id="examTimer">--:--</div>
+      <button type="button" class="btn btn-brand btn-sm px-3" data-bs-toggle="modal" data-bs-target="#submitConfirmModal">
+        <i class="bi bi-send-check me-1"></i> Submit Exam
+      </button>
+    </div>
+  </header>
+
+  <div class="container-fluid py-3 px-3 px-lg-4 flex-grow-1">
+    <div class="row g-3">
+      <!-- LEFT COLUMN: Live Webcam + AI Voice Alert Monitor -->
+      <div class="col-lg-4 col-xl-4">
+        <div class="ui-card mb-3">
+          <div class="ui-card-header py-2">
+            <span class="fw-bold small"><i class="bi bi-camera-video-fill text-primary me-1"></i>Live AI Proctoring Feed</span>
+            <span class="badge-status badge-info" id="camStatusBadge">Connecting</span>
+          </div>
+          <div class="p-3">
+            <div class="camera-stage state-normal mb-2" id="proctorStage">
+              <video id="proctorVideo" autoplay playsinline muted></video>
+              <canvas id="proctorOverlay"></canvas>
+              <div class="camera-hud-top">
+                <span class="hud-pill" id="hudEvent"><span class="pulse-dot"></span> Normal</span>
+                <span class="hud-pill font-mono" id="hudPose">Y:0° P:0°</span>
+              </div>
+            </div>
+            <canvas id="analysisCap" class="d-none"></canvas>
+
+            <div class="row g-2 text-center small">
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="fw-bold" id="metricFaces">1</div>
+                  <div class="text-muted" style="font-size: 0.68rem;">Faces</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="fw-bold" id="metricPhone">None</div>
+                  <div class="text-muted" style="font-size: 0.68rem;">Phone</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="fw-bold text-primary" id="metricMatch">Verified</div>
+                  <div class="text-muted" style="font-size: 0.68rem;">Identity</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Voice Alert Status Panel -->
+        <div class="voice-panel level-{{ attempt.warning_level or 'normal' }} mb-3" id="voicePanel">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold small"><i class="bi bi-volume-up-fill text-primary me-1"></i>AI Voice Alert System</span>
+            <span class="badge-status {{ 'badge-normal' if current_user.audio_enabled else 'badge-neutral' }}" id="audioStatusPill">
+              {{ 'Audio ON' if current_user.audio_enabled else 'Muted' }}
+            </span>
+          </div>
+          <div class="small d-flex flex-column gap-1">
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">AI Monitoring:</span>
+              <span class="fw-semibold" id="vpAiStatus">Active</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Current Event:</span>
+              <span class="fw-semibold" id="vpCurrentEvent">Normal monitoring</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Voice Status:</span>
+              <span class="fw-semibold text-primary" id="vpVoiceStatus">Standby</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">Warning Severity:</span>
+              <span class="badge-status badge-{{ attempt.warning_level or 'normal' }}" id="vpSeverityBadge">{{ (attempt.warning_level or 'normal')|title }}</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-1 border-top mt-1">
+              <span class="text-muted">Total Violations:</span>
+              <span class="h6 fw-extrabold mb-0" id="vpViolationCount">{{ attempt.violation_count }} / {{ attempt.violation_threshold }}</span>
+            </div>
+          </div>
+          <div class="mt-2 p-2 rounded-3 bg-light small text-secondary" id="vpLastWarning">
+            <i class="bi bi-chat-left-text me-1"></i>Last warning: None issued.
+          </div>
+          <button type="button" class="btn btn-soft btn-sm w-100 mt-2" id="btnQuickAudioUnlock">
+            <i class="bi bi-speaker me-1"></i> Test / Enable Alert Audio
+          </button>
+        </div>
+
+        <!-- Live Event Log -->
+        <div class="ui-card">
+          <div class="ui-card-header py-2">
+            <span class="fw-bold small"><i class="bi bi-list-ul me-1"></i>Session Events</span>
+          </div>
+          <div class="p-2" id="eventLogList" style="max-height: 155px; overflow-y: auto;">
+            <div class="text-center text-muted small py-2">Monitoring initialized.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Examination Questions & Controls -->
+      <div class="col-lg-8 col-xl-8">
+        <!-- Progress Card -->
+        <div class="ui-card mb-3">
+          <div class="p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 small">
+              <span class="fw-semibold">Examination Progress</span>
+              <span id="progressSummary" class="text-muted">0 of {{ questions|length }} answered</span>
+            </div>
+            <div class="progress" style="height: 8px; border-radius: 999px;">
+              <div class="progress-bar" id="examProgressBar" style="width: 0%; background: var(--gradient-brand);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="ui-card mb-3">
+          <div class="ui-card-header">
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge-status badge-info" id="qNumberBadge">Question 1 of {{ questions|length }}</span>
+              <span class="badge-status badge-neutral" id="qMarksBadge">1 mark</span>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="btnMarkReview">
+              <i class="bi bi-bookmark me-1"></i> Mark for Review
+            </button>
+          </div>
+          <div class="ui-card-body">
+            <h5 class="fw-bold mb-4" id="qText" style="line-height: 1.55;">Loading question...</h5>
+            <div id="optionsContainer"></div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 pt-3 border-top">
+              <div class="small text-muted" id="saveStatus"><i class="bi bi-cloud-check text-success me-1"></i>Answers auto-save to database</div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-soft px-3" id="btnPrev"><i class="bi bi-arrow-left me-1"></i> Previous</button>
+                <button type="button" class="btn btn-soft px-3" id="btnClearOpt">Clear</button>
+                <button type="button" class="btn btn-brand px-4" id="btnNext">Next <i class="bi bi-arrow-right ms-1"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Question Number Navigator -->
+        <div class="ui-card">
+          <div class="ui-card-header py-2">
+            <span class="fw-bold small">Question Navigator</span>
+            <div class="d-flex gap-3 small text-muted">
+              <span><span class="badge bg-success">&nbsp;</span> Answered</span>
+              <span><span class="badge bg-warning">&nbsp;</span> Marked</span>
+              <span><span class="badge bg-light border text-dark">&nbsp;</span> Unanswered</span>
+            </div>
+          </div>
+          <div class="p-3 d-flex flex-wrap gap-2" id="qNavigator"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Final Submission Confirmation Modal -->
+<div class="modal fade" id="submitConfirmModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Submit Examination?</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary small">Please review your progress before submitting. Once submitted, your answers will be evaluated automatically and you cannot edit them.</p>
+        <div class="row g-2 text-center small mb-2">
+          <div class="col-4"><div class="p-2 bg-success-subtle rounded"><div class="fw-bold text-success" id="modAnswered">0</div><div>Answered</div></div></div>
+          <div class="col-4"><div class="p-2 bg-warning-subtle rounded"><div class="fw-bold text-warning" id="modMarked">0</div><div>Marked</div></div></div>
+          <div class="col-4"><div class="p-2 bg-light rounded"><div class="fw-bold" id="modUnanswered">0</div><div>Unanswered</div></div></div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Continue Exam</button>
+        <button type="button" class="btn btn-brand" id="btnConfirmSubmit"><i class="bi bi-check2-circle me-1"></i> Yes, Submit Now</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/voice_alerts.js') }}"></script>
+<script>
+(function() {
+  const ATTEMPT_ID = {{ attempt.id }};
+  const QUESTIONS = {{ questions|tojson }};
+  const SAVED = {{ saved_answers|tojson }};
+  const VIOLATION_THRESHOLD = {{ attempt.violation_threshold }};
+  let remainingSeconds = {{ remaining_seconds }};
+  let currentIndex = 0;
+  let submitting = false;
+  let violationCount = {{ attempt.violation_count }};
+
+  // Answer state map: { qId: { option_id, marked } }
+  const answers = {};
+  QUESTIONS.forEach((q) => {
+    const s = SAVED[String(q.id)];
+    answers[q.id] = { option_id: s ? s.option_id : null, marked: s ? Boolean(s.marked) : false };
+  });
+
+  // Voice Alert Queue Service
+  const voice = new VoiceAlertService({
+    enabled: {{ 'true' if current_user.audio_enabled else 'false' }},
+    volume: {{ current_user.voice_volume or 0.9 }},
+    speed: {{ current_user.voice_speed or 1.0 }},
+    onStatusChange: (statusText, message) => {
+      document.getElementById('vpVoiceStatus').textContent = statusText;
+      if (message) {
+        document.getElementById('vpLastWarning').innerHTML = `<i class="bi bi-volume-up-fill text-danger me-1"></i>${ProctorUI.escapeHtml(message)}`;
+      }
+    },
+    onPlayed: (violationId, played) => {
+      ProctorUI.apiFetch('/api/proctoring/voice-ack', {
+        method: 'POST',
+        body: JSON.stringify({ violation_id: violationId, played }),
+      });
+    },
+  });
+
+  document.getElementById('btnQuickAudioUnlock').addEventListener('click', () => {
+    voice.setEnabled(true);
+    document.getElementById('audioStatusPill').className = 'badge-status badge-normal';
+    document.getElementById('audioStatusPill').textContent = 'Audio ON';
+    voice.playTest('look_straight.mp3');
+  });
+
+  // ==================== EXAM UI ====================
+  function renderNavigator() {
+    const nav = document.getElementById('qNavigator');
+    nav.innerHTML = '';
+    let answeredCnt = 0, markedCnt = 0;
+    QUESTIONS.forEach((q, idx) => {
+      const a = answers[q.id];
+      if (a.option_id !== null) answeredCnt++;
+      if (a.marked) markedCnt++;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'q-nav-btn';
+      if (a.marked) btn.classList.add('marked');
+      else if (a.option_id !== null) btn.classList.add('answered');
+      if (idx === currentIndex) btn.classList.add('current');
+      btn.textContent = idx + 1;
+      btn.addEventListener('click', () => { currentIndex = idx; renderQuestion(); });
+      nav.appendChild(btn);
+    });
+    const pct = QUESTIONS.length ? Math.round((answeredCnt / QUESTIONS.length) * 100) : 0;
+    document.getElementById('progressSummary').textContent = `${answeredCnt} of ${QUESTIONS.length} answered (${pct}%)`;
+    document.getElementById('examProgressBar').style.width = `${pct}%`;
+    document.getElementById('modAnswered').textContent = answeredCnt;
+    document.getElementById('modMarked').textContent = markedCnt;
+    document.getElementById('modUnanswered').textContent = Math.max(0, QUESTIONS.length - answeredCnt);
+  }
+
+  function renderQuestion() {
+    if (!QUESTIONS.length) {
+      document.getElementById('qText').textContent = 'No questions found for this examination.';
+      return;
+    }
+    const q = QUESTIONS[currentIndex];
+    const a = answers[q.id];
+    document.getElementById('qNumberBadge').textContent = `Question ${currentIndex + 1} of ${QUESTIONS.length}`;
+    document.getElementById('qMarksBadge').textContent = `${q.marks} mark${q.marks === 1 ? '' : 's'}`;
+    document.getElementById('qText').textContent = q.question_text;
+
+    const btnMark = document.getElementById('btnMarkReview');
+    btnMark.innerHTML = a.marked
+      ? '<i class="bi bi-bookmark-fill text-warning me-1"></i> Marked for Review'
+      : '<i class="bi bi-bookmark me-1"></i> Mark for Review';
+
+    const container = document.getElementById('optionsContainer');
+    container.innerHTML = '';
+    q.options.forEach((opt) => {
+      const card = document.createElement('div');
+      card.className = 'option-card' + (a.option_id === opt.id ? ' selected' : '');
+      card.innerHTML = `
+        <span class="option-key">${ProctorUI.escapeHtml(opt.option_label)}</span>
+        <span class="flex-grow-1 pt-1">${ProctorUI.escapeHtml(opt.option_text)}</span>`;
+      card.addEventListener('click', () => selectOption(q.id, opt.id));
+      container.appendChild(card);
+    });
+
+    document.getElementById('btnPrev').disabled = currentIndex === 0;
+    document.getElementById('btnNext').textContent = currentIndex === QUESTIONS.length - 1 ? 'Review & Submit' : 'Next';
+    renderNavigator();
+  }
+
+  async function saveAnswer(qId) {
+    const a = answers[qId];
+    document.getElementById('saveStatus').innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+    const res = await ProctorUI.apiFetch(`/api/exam/${ATTEMPT_ID}/save-answer`, {
+      method: 'POST',
+      body: JSON.stringify({ question_id: qId, option_id: a.option_id, is_marked_review: a.marked }),
+    });
+    if (res.data && res.data.expired && res.data.result_url) {
+      window.location.href = res.data.result_url;
+      return;
+    }
+    if (res.ok) {
+      document.getElementById('saveStatus').innerHTML = '<i class="bi bi-cloud-check-fill text-success me-1"></i> Saved securely';
+    } else {
+      document.getElementById('saveStatus').innerHTML = '<i class="bi bi-exclamation-circle text-danger me-1"></i> Save error — retrying';
+    }
+  }
+
+  function selectOption(qId, optId) {
+    answers[qId].option_id = optId;
+    renderQuestion();
+    saveAnswer(qId);
+  }
+
+  document.getElementById('btnMarkReview').addEventListener('click', () => {
+    const q = QUESTIONS[currentIndex];
+    answers[q.id].marked = !answers[q.id].marked;
+    renderQuestion();
+    saveAnswer(q.id);
+  });
+  document.getElementById('btnClearOpt').addEventListener('click', () => {
+    const q = QUESTIONS[currentIndex];
+    answers[q.id].option_id = null;
+    renderQuestion();
+    saveAnswer(q.id);
+  });
+  document.getElementById('btnPrev').addEventListener('click', () => {
+    if (currentIndex > 0) { currentIndex--; renderQuestion(); }
+  });
+  document.getElementById('btnNext').addEventListener('click', () => {
+    if (currentIndex < QUESTIONS.length - 1) {
+      currentIndex++;
+      renderQuestion();
+    } else {
+      new bootstrap.Modal(document.getElementById('submitConfirmModal')).show();
+    }
+  });
+
+  async function submitExam(isAuto = false) {
+    if (submitting) return;
+    submitting = true;
+    if (aiTimer) clearInterval(aiTimer);
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    const res = await ProctorUI.apiFetch(`/api/exam/${ATTEMPT_ID}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ auto_submit: isAuto }),
+    });
+    if (res.ok && res.data.result_url) {
+      window.location.href = res.data.result_url;
+    } else {
+      submitting = false;
+      ProctorUI.showToast('Submission Error', (res.data && res.data.error) || 'Please try again.', 'critical');
+    }
+  }
+
+  document.getElementById('btnConfirmSubmit').addEventListener('click', () => submitExam(false));
+
+  // Countdown Timer
+  function updateTimer() {
+    const el = document.getElementById('examTimer');
+    const mins = Math.floor(remainingSeconds / 60);
+    const secs = remainingSeconds % 60;
+    el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    if (remainingSeconds <= 120) el.classList.add('urgent');
+    if (remainingSeconds <= 0) {
+      ProctorUI.showToast('Time Expired', 'Auto-submitting your examination...', 'warning');
+      submitExam(true);
+      return;
+    }
+    remainingSeconds--;
+  }
+  updateTimer();
+  const timerInterval = setInterval(() => { if (!submitting) updateTimer(); else clearInterval(timerInterval); }, 1000);
+
+  // ==================== VIOLATION UI HANDLER ====================
+  function logEventItem(label, severity, msg) {
+    const list = document.getElementById('eventLogList');
+    if (list.children.length === 1 && list.textContent.includes('initialized')) list.innerHTML = '';
+    const row = document.createElement('div');
+    row.className = 'd-flex justify-content-between align-items-start gap-2 border-bottom py-1 px-1 small';
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    row.innerHTML = `
+      <div><strong class="${severity === 'critical' ? 'text-danger' : 'text-warning'}">${ProctorUI.escapeHtml(label)}</strong>
+      <div class="text-muted" style="font-size:0.7rem;">${ProctorUI.escapeHtml(msg)}</div></div>
+      <span class="text-muted font-mono" style="font-size:0.68rem;">${time}</span>`;
+    list.prepend(row);
+    while (list.children.length > 20) list.removeChild(list.lastChild);
+  }
+
+  function handleViolation(v) {
+    if (!v) return;
+    violationCount = v.violation_count;
+    const sev = v.warning_level || v.severity || 'warning';
+    document.getElementById('vpViolationCount').textContent = `${violationCount} / ${VIOLATION_THRESHOLD}`;
+    const sevBadge = document.getElementById('vpSeverityBadge');
+    sevBadge.className = `badge-status badge-${sev}`;
+    sevBadge.textContent = sev.charAt(0).toUpperCase() + sev.slice(1);
+    document.getElementById('voicePanel').className = `voice-panel level-${sev} mb-3`;
+    document.getElementById('vpCurrentEvent').textContent = v.violation_type.replaceAll('_', ' ');
+    document.getElementById('proctorStage').className = `camera-stage state-${sev} mb-2`;
+
+    const title = v.flagged_for_review ? 'Final Warning — Flagged for Review' : `Warning: ${v.violation_type.replaceAll('_', ' ')}`;
+    ProctorUI.showToast(title, v.voice_message || v.description, sev, 6500);
+    logEventItem(v.violation_type.replaceAll('_', ' ').toUpperCase(), sev, v.description);
+
+    // Trigger real non-overlapping voice alert queue
+    if (Array.isArray(v.voice_queue) && v.voice_queue.length > 0) {
+      voice.enqueue(v.voice_queue, v.violation_id);
+    }
+  }
+
+  // ==================== BROWSER SECURITY MONITORING ====================
+  async function reportBrowserEvent(eventType, details) {
+    if (submitting) return;
+    const res = await ProctorUI.apiFetch('/api/proctoring/browser-event', {
+      method: 'POST',
+      body: JSON.stringify({ attempt_id: ATTEMPT_ID, event_type: eventType, details }),
+    });
+    if (res.ok && res.data && res.data.violation) {
+      handleViolation(res.data.violation);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !submitting) {
+      reportBrowserEvent('tab_switch', 'Student switched browser tabs or minimized window during examination.');
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (!submitting) {
+      reportBrowserEvent('window_focus_loss', 'Examination browser window lost focus.');
+    }
+  });
+  ['copy', 'cut', 'paste', 'contextmenu'].forEach((evt) => {
+    document.addEventListener(evt, (e) => {
+      e.preventDefault();
+      if (!submitting) {
+        ProctorUI.showToast('Restricted Action', `${evt.toUpperCase()} is disabled during the examination.`, 'warning', 2500);
+      }
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    const blocked = (
+      e.key === 'F12' ||
+      (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key.toUpperCase())) ||
+      (e.ctrlKey && ['U', 'C', 'V', 'X', 'P'].includes(e.key.toUpperCase()))
+    );
+    if (blocked && !submitting) {
+      e.preventDefault();
+      reportBrowserEvent('keyboard_restriction', `Restricted shortcut pressed (${e.key}).`);
+    }
+  });
+
+  // ==================== LIVE AI WEBCAM MONITORING ====================
+  const video = document.getElementById('proctorVideo');
+  const overlay = document.getElementById('proctorOverlay');
+  const ctx = overlay.getContext('2d');
+  const cap = document.getElementById('analysisCap');
+  let stream = null;
+  let aiTimer = null;
+  let analyzing = false;
+
+  async function initCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      await video.play();
+      document.getElementById('camStatusBadge').className = 'badge-status badge-normal';
+      document.getElementById('camStatusBadge').innerHTML = '<span class="pulse-dot"></span> Live';
+      aiTimer = setInterval(analyzeFrame, 1300);
+    } catch (err) {
+      document.getElementById('camStatusBadge').className = 'badge-status badge-critical';
+      document.getElementById('camStatusBadge').textContent = 'Camera Error';
+      document.getElementById('vpAiStatus').textContent = 'Camera unavailable';
+      ProctorUI.showToast('Camera Unavailable', 'Webcam access was lost or denied.', 'critical', 8000);
+    }
+  }
+
+  async function analyzeFrame() {
+    if (analyzing || submitting || !video.videoWidth) return;
+    analyzing = true;
+    try {
+      cap.width = 480;
+      cap.height = Math.round((video.videoHeight / video.videoWidth) * 480) || 360;
+      cap.getContext('2d').drawImage(video, 0, 0, cap.width, cap.height);
+      const frame = cap.toDataURL('image/jpeg', 0.72);
+
+      const res = await ProctorUI.apiFetch('/api/proctoring/analyze', {
+        method: 'POST',
+        body: JSON.stringify({ attempt_id: ATTEMPT_ID, image: frame }),
+      });
+
+      if (res.data && res.data.expired && res.data.result_url) {
+        window.location.href = res.data.result_url;
+        return;
+      }
+      if (!res.ok || !res.data.ok) {
+        document.getElementById('vpAiStatus').textContent = (res.data && res.data.error) || 'AI error';
+        return;
+      }
+
+      const d = res.data;
+      document.getElementById('vpAiStatus').textContent = 'Active';
+
+      // Draw live bounding boxes & facial landmarks
+      overlay.width = d.frame_size.width;
+      overlay.height = d.frame_size.height;
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+      (d.faces || []).forEach((f) => {
+        const [x, y, w, h] = f.bbox;
+        ctx.strokeStyle = d.face_count === 1 ? '#10b981' : '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+        (f.landmarks || []).forEach(([lx, ly]) => {
+          ctx.fillStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      (d.phones || []).forEach((p) => {
+        const [x, y, w, h] = p.bbox;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x, Math.max(0, y - 20), 130, 20);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText(`PHONE ${Math.round(p.confidence * 100)}%`, x + 5, Math.max(14, y - 5));
+      });
+
+      // Update metrics
+      document.getElementById('metricFaces').textContent = d.face_count;
+      document.getElementById('metricFaces').className = 'fw-bold ' + (d.face_count === 1 ? 'text-success' : 'text-danger');
+      document.getElementById('metricPhone').textContent = d.phones.length ? 'DETECTED!' : (d.object_detector_available ? 'None' : 'N/A');
+      document.getElementById('metricPhone').className = 'fw-bold ' + (d.phones.length ? 'text-danger' : 'text-success');
+
+      if (d.head_pose) {
+        document.getElementById('hudPose').textContent = `Y:${d.head_pose.yaw}° P:${d.head_pose.pitch}°`;
+      }
+      if (d.face_match && d.face_match.checked) {
+        document.getElementById('metricMatch').textContent = d.face_match.matched ? `OK (${d.face_match.similarity.toFixed(2)})` : 'MISMATCH';
+        document.getElementById('metricMatch').className = 'fw-bold ' + (d.face_match.matched ? 'text-success' : 'text-danger');
+      }
+
+      // Status indicators
+      const topBadge = document.getElementById('topSecurityBadge');
+      const topText = document.getElementById('topSecurityText');
+      const pulse = document.getElementById('topPulseDot');
+      const st = d.status === 'critical' ? 'critical' : (d.status === 'warning' ? 'warning' : 'normal');
+      topBadge.className = `badge-status badge-${st} d-none d-md-inline-flex`;
+      pulse.className = `pulse-dot ${st === 'critical' ? 'danger' : (st === 'warning' ? 'warn' : '')}`;
+      topText.textContent = d.status_label;
+      document.getElementById('hudEvent').innerHTML = `<span class="pulse-dot ${st === 'critical' ? 'danger' : (st === 'warning' ? 'warn' : '')}"></span> ${ProctorUI.escapeHtml(d.status_label)}`;
+      document.getElementById('vpCurrentEvent').textContent = d.status_label;
+
+      if (d.new_violations && d.new_violations.length > 0) {
+        d.new_violations.forEach(handleViolation);
+      } else if (st === 'normal' && violationCount === 0) {
+        document.getElementById('proctorStage').className = 'camera-stage state-normal mb-2';
+      }
+    } finally {
+      analyzing = false;
+    }
+  }
+
+  renderQuestion();
+  initCamera();
+
+  window.addEventListener('beforeunload', (e) => {
+    if (!submitting) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+})();
+</script>
+{% endblock %}
